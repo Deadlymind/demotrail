@@ -11,46 +11,77 @@ export type Trail = {
   title: string;
   frame: "Browser" | "Phone" | "None";
   accent: string;
+  delay?: number;
   screens: Screen[];
 };
+export const maxImageBytes = 75_000_000;
+export function checkSize(screens: Screen[]) {
+  if (screens.length > 50) throw Error("Add up to 50 screens per tour.");
+  if (screens.reduce((n, s) => n + s.src.length, 0) > maxImageBytes)
+    throw Error("This tour is too large. Try smaller screenshots.");
+}
+export function duplicate(t: Trail, at: number, id: string): Trail {
+  const s = t.screens[at];
+  const screens = [...t.screens];
+  screens.splice(at + 1, 0, {
+    ...s,
+    id,
+    title: (s.title || "Untitled").slice(0, 195) + " copy",
+    spots: s.spots.map((p) => ({ ...p, target: p.target === s.id ? id : p.target })),
+  });
+  checkSize(screens);
+  return { ...t, screens };
+}
 export function validate(value: unknown): Trail {
   const t = value as Trail;
   if (
     !t ||
     typeof t.title !== "string" ||
+    t.title.length > 200 ||
     !["Browser", "Phone", "None"].includes(t.frame) ||
+    typeof t.accent !== "string" ||
     !/^#[a-f0-9]{6}$/i.test(t.accent) ||
+    (t.delay !== undefined && (!Number.isInteger(t.delay) || t.delay < 2 || t.delay > 15)) ||
     !Array.isArray(t.screens) ||
     t.screens.length < 1 ||
     t.screens.length > 50
   )
     throw Error("Choose a DemoTrail project with 1–50 screens.");
-  const ids = new Set(t.screens.map((s) => s.id));
+  const ids = new Set(t.screens.map((s) => s?.id));
   if (ids.size !== t.screens.length || ids.has(""))
     throw Error("Invalid screen IDs.");
-  for (const s of t.screens) {
+  const screens = t.screens.map((s) => {
     if (
+      !s ||
       typeof s.id !== "string" ||
+      s.id.length > 128 ||
       typeof s.title !== "string" ||
+      s.title.length > 200 ||
       typeof s.note !== "string" ||
+      s.note.length > 2000 ||
       typeof s.src !== "string" ||
-      !/^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/]+=*$/i.test(
+      !/^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/]+={0,2}$/i.test(
         s.src,
       ) ||
       !Array.isArray(s.spots) ||
       s.spots.length > 30
     )
       throw Error("Invalid screen data.");
-    for (const p of s.spots) {
+    const spots = s.spots.map((p) => {
       if (
+        !p ||
         typeof p.label !== "string" ||
+        p.label.length > 160 ||
         (p.target !== "" && !ids.has(p.target)) ||
         ![p.x, p.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 100)
       )
         throw Error("Invalid hotspot.");
-    }
-  }
-  return t;
+      return { label: p.label, x: p.x, y: p.y, target: p.target };
+    });
+    return { id: s.id, title: s.title, src: s.src, note: s.note, spots };
+  });
+  checkSize(screens);
+  return { title: t.title, accent: t.accent, frame: t.frame, delay: t.delay, screens };
 }
 export function removeScreen(t: Trail, id: string): Trail {
   return {
@@ -125,9 +156,9 @@ export function demo(): Trail {
     screens,
   };
 }
-export function generate(t: Trail) {
-  validate(t);
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${html(t.title)}</title><style>
+export function generate(input: Trail) {
+  const t = validate(input);
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${html(t.title)}</title><style>
  *{box-sizing:border-box}body{margin:0;background:#f5f5fa;font:15px system-ui;color:#222337;--c:${t.accent}}
  main{margin:auto;max-width:1120px;padding:clamp(16px,3vw,42px)}
  header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:22px}
@@ -136,19 +167,21 @@ export function generate(t: Trail) {
  button:hover{border-color:#303347}button:disabled{cursor:default;opacity:.4}
  article{position:relative;display:inline-block;max-width:100%;line-height:0}
  #stage{text-align:center;padding:6px 16px}
- #image{max-width:100%;max-height:63vh;width:auto;height:auto}
+ #image{max-width:100%;max-height:63vh;width:auto;height:auto;display:block}
  .Browser{border:7px solid white;border-top:30px solid white;border-radius:15px;box-shadow:0 8px 32px #27326020}.Browser:before{content:'●  ●  ●';color:#c2c3d0;position:absolute;top:-16px;left:8px}
  .Phone{border:9px solid #23232b;border-radius:28px}.Phone img{border-radius:19px}
  .pin{position:absolute;transform:translate(-50%,-50%);background:var(--c);border:3px solid white;padding:0;width:29px;height:29px;box-shadow:0 0 0 7px color-mix(in srgb,var(--c) 32%,transparent),0 3px 10px #1114}
  .pin span{position:absolute;bottom:38px;padding:10px;font-size:13px;line-height:1.25;background:#161720;color:white;white-space:normal;width:max-content;max-width:35vw;overflow-wrap:anywhere;border-radius:8px;left:50%;transform:translateX(-50%);display:none}
- .pin:hover span,.pin:focus span,.pin:first-of-type span{display:block}
+ .pin span{max-height:20vh;overflow:hidden;pointer-events:none}
+ .pin:hover span,.pin:focus span,#shot:not(:has(.pin:hover,.pin:focus)) .pin:first-of-type span{display:block}
  .pin:hover,.pin:focus{z-index:5}
  footer{margin-top:28px}footer section{margin-right:auto;flex:1 1 250px;overflow-wrap:anywhere}
- h1{font-size:23px;margin:0}p{color:#626275;margin:5px 0}
+ h1{font-size:23px;margin:0}p{color:#626275;margin:5px 0;white-space:pre-wrap}
+ @media(max-width:540px){header b{flex-basis:100%}header,footer{gap:8px}button{padding:9px 12px}#stage{padding-inline:6px}footer section{flex-basis:100%}}
  #next{background:#212236;color:white}
  progress{width:100%;height:6px;accent-color:var(--c);margin:16px 0}
  @media(prefers-reduced-motion:no-preference){.enter{animation:enter .36s ease-out}@keyframes enter{from{opacity:0;transform:scale(.975)}}}
- </style><main><header><b>${html(t.title)}</b><span id="count"></span><button id="play">Auto play</button><button id="restart">Restart</button></header><div id="stage"><article class="${t.frame}" id="shot"></article></div><footer><section aria-live="polite"><h1></h1><p></p></section><button id="back">Back</button><button id="next">Next →</button></footer><progress></progress></main>
+ </style><main><header><b>${html(t.title)}</b><span id="count"></span><button id="play">Auto play</button><button id="restart">Restart</button></header><div id="stage"><article class="${t.frame}" id="shot"></article></div><footer><section aria-live="polite"><h1 tabindex="-1"></h1><p></p></section><button id="back">Back</button><button id="next">Next →</button></footer><progress aria-label="Tour progress"></progress></main>
  <script>
  const list=${payload(t.screens)},q=s=>document.querySelector(s),shot=q('#shot'),historyStack=[];
  let i=0,timer=0;
@@ -161,13 +194,14 @@ export function generate(t: Trail) {
  s.spots.forEach((p,n)=>{
  const b=document.createElement('button'),label=document.createElement('span');b.className='pin';b.style.left=p.x+'%';b.style.top=p.y+'%';
  label.textContent=p.label||'Continue';b.setAttribute('aria-label',label.textContent);if(p.x>67)label.style.transform='translateX(-95%)';if(p.x<33)label.style.transform='translateX(-5%)';if(p.y<23){label.style.top='38px';label.style.bottom='auto'}
- b.append(label);b.onclick=()=>{stop();go(p.target?list.findIndex(a=>a.id===p.target):(i+1)%list.length)};shot.append(b)
+ b.append(label);b.onclick=e=>{stop();go(p.target?list.findIndex(a=>a.id===p.target):(i+1)%list.length);if(!e.detail)(q('.pin')||q('h1')).focus()};shot.append(b)
  });
  }
  q('#back').onclick=()=>{stop();i=historyStack.pop()??0;render()};
  q('#restart').onclick=()=>{stop();historyStack.length=0;i=0;render()};
  q('#next').onclick=()=>{stop();go((i+1)%list.length)};
- q('#play').onclick=()=>{if(timer)return stop();if(i===list.length-1)q('#restart').click();q('#play').textContent='Pause';timer=setInterval(()=>{if(i===list.length-1)return stop();go(i+1)},4000)}
- document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')q('#back').click();if(e.key==='ArrowRight')q('#next').click()});render();
+ q('#play').disabled=list.length<2;
+ q('#play').onclick=()=>{if(timer)return stop();if(i===list.length-1)q('#restart').click();q('#play').textContent='Pause';timer=setInterval(()=>{go(i+1);if(i===list.length-1)stop()},${(t.delay ?? 4)*1000})}
+ document.addEventListener('keydown',e=>{if(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;if(e.key==='ArrowLeft')q('#back').click();if(e.key==='ArrowRight')q('#next').click()});render();
  </script></html>`;
 }

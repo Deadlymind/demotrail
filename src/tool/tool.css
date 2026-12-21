@@ -1,0 +1,256 @@
+.demotrail {
+  padding-block: 30px;
+  font-size: 14px;
+}
+.demotrail h1 {
+  font-size: clamp(26px, 3vw, 36px);
+  letter-spacing: -0.045em;
+  line-height: 1.18;
+  font-weight: 720;
+}
+.demotrail .dt-top > div,
+.demotrail .dt-bar b {
+  margin-right: auto;
+}
+.demotrail .dt-top p {
+  margin: 6px 0;
+}
+.demotrail .dt-grid {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 265px;
+  overflow: hidden;
+  padding: 0;
+}
+.demotrail .dt-left,
+.demotrail .dt-right {
+  padding: 18px;
+  align-content: start;
+  min-width: 0;
+}
+.demotrail .dt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+  max-height: 600px;
+  overflow: auto;
+  padding: 3px;
+}
+.demotrail .dt-list img {
+  width: 100%;
+  height: 80px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.demotrail .dt-list span {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.demotrail .dt-list button {
+  padding: 5px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.demotrail .dt-list button[aria-pressed="true"],
+.demotrail .dt-right button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  background: var(--soft);
+}
+.demotrail .dt-center {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 15px 15px;
+  border-inline: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.demotrail .dt-bar,
+.demotrail .dt-help {
+  padding: 14px;
+  background: var(--panel);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.demotrail .dt-bar {
+  border-bottom: 1px solid var(--line);
+}
+.demotrail .dt-help {
+  justify-content: center;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.demotrail .dt-help svg {
+  flex: none;
+}
+.demotrail .dt-view {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(20px, 2.6vw, 42px);
+  min-height: 320px;
+}
+.demotrail .dt-case {
+  position: relative;
+  box-shadow: 0 20px 44px #11133220;
+  min-width: 0;
+}
+.demotrail .dt-Browser {
+  border-radius: 13px;
+  border: 6px solid white;
+  border-top-width: 25px;
+}
+.demotrail .dt-Browser:before {
+  content: "●  ●  ●";
+  font: 11px sans-serif;
+  letter-spacing: 3px;
+  position: absolute;
+  top: -19px;
+  color: #c6c6d4;
+  left: 5px;
+}
+.demotrail .dt-Phone {
+  border-radius: 20px;
+  border: 7px solid #171721;
+}
+.demotrail .dt-Phone img {
+  border-radius: 13px;
+}
+.demotrail .dt-board {
+  position: relative;
+  cursor: crosshair;
+}
+.demotrail .dt-board img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  width: auto;
+  max-height: 600px;
+  pointer-events: none;
+}
+.demotrail .dt-pin {
+  cursor: grab;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: var(--pin);
+  color: white;
+  text-shadow: 0 1px 3px #000;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--pin) 35%, transparent);
+  font-weight: bold;
+  border: 2px solid white;
+  touch-action: none;
+}
+.demotrail .dt-pin[aria-pressed="true"] {
+  outline: 1px solid var(--pin);
+  outline-offset: 6px;
+}
+.demotrail label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 620;
+  min-width: 0;
+}
+.demotrail .field {
+  width: 100%;
+  min-width: 0;
+  font-weight: 450;
+  font-size: 14px;
+}
+.demotrail .dt-right .row .btn,
+.demotrail .dt-bar .btn {
+  padding: 7px 10px;
+}
+.demotrail .dt-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.demotrail input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.demotrail .dt-bottom {
+  padding: 16px;
+  align-items: end;
+}
+.demotrail .dt-bottom label:first-child {
+  flex: 1 1 180px;
+}
+.demotrail input[type="color"] {
+  height: 40px;
+  cursor: pointer;
+}
+.demotrail .dt-empty {
+  display: grid;
+  place-items: center;
+  grid-column: 2/-1;
+  min-height: 300px;
+  background: var(--soft);
+}
+.demotrail dialog {
+  margin: auto;
+  height: 93dvh;
+  width: min(1160px, 96vw);
+  background: var(--panel);
+  border-radius: 16px;
+  color: inherit;
+  padding: 12px;
+}
+.demotrail dialog::backdrop {
+  background: #111324bf;
+}
+.demotrail iframe {
+  display: block;
+  height: calc(100% - 54px);
+  width: 100%;
+  margin-top: 10px;
+}
+@media (max-width: 1000px) {
+  .demotrail .dt-grid {
+    grid-template-columns: minmax(0, 1fr) 248px;
+  }
+  .demotrail .dt-left {
+    grid-column: 1/-1;
+    padding: 12px;
+  }
+  .demotrail .dt-list {
+    flex-direction: row;
+    margin-top: 4px;
+  }
+  .demotrail .dt-list button {
+    min-width: 115px;
+    width: 115px;
+    flex: none;
+  }
+  .demotrail .dt-list img {
+    height: 52px;
+  }
+  .demotrail .dt-empty {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 730px) {
+  .demotrail .dt-grid {
+    grid-template-columns: 100%;
+  }
+  .demotrail .dt-view {
+    min-height: 220px;
+  }
+  .demotrail .dt-board img {
+    max-height: 56vh;
+  }
+}

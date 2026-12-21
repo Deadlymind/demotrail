@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Local screenshots and embedded SVGs should never use an image server. */
-import { localized } from "../app/language";
-import { useEffect, useCallback, useRef, useState, type CSSProperties } from "react";
+import { plural, t } from "../i18n";
+import { useLocale } from "../use-locale";
+import { useEffect, useMemo, useCallback, useRef, useState, type CSSProperties } from "react";
 import {
   Copy, ImagePlus, Undo2, Redo2,
   Download,
@@ -18,7 +19,7 @@ import {
   Save,
 } from "lucide-react";
 import {
-  demo, duplicate, checkSize,
+  demo, duplicate, checkSize, present, seed, TrailError,
   generate,
   removeScreen,
   validate,
@@ -41,7 +42,7 @@ async function verifyImages(t: Trail) {
     try {
       await img.decode();
     } catch {
-      throw Error("This project contains an unreadable screenshot.");
+      throw new TrailError("This project contains an unreadable screenshot.");
     }
   }
 }
@@ -51,17 +52,19 @@ async function screenshot(file: File): Promise<Screen> {
     !/^image\/(png|jpeg|webp)$/.test(file.type) ||
     file.size > 16 * 1024 * 1024
   )
-    throw Error("Choose PNG, JPG or WebP screenshots up to 16 MB each.");
+    throw new TrailError("Choose PNG, JPG or WebP screenshots up to 16 MB each.");
   const img = new Image();
   img.src = URL.createObjectURL(file);
   try {
-    await img.decode();
+    await img.decode().catch(() => {
+      throw new TrailError("Could not open that image.");
+    });
     const scale = Math.min(1, 2400 / Math.max(img.height, img.width)),
       canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.width * scale));
     canvas.height = Math.max(1, Math.round(img.height * scale));
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw Error("Could not open that image.");
+    if (!ctx) throw new TrailError("Could not open that image.");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return {
       title: file.name.replace(/\.[^.]+$/, "").slice(0, 200),
@@ -74,10 +77,43 @@ async function screenshot(file: File): Promise<Screen> {
     URL.revokeObjectURL(img.src);
   }
 }
+function TourPreview({ trail }: { trail: Trail }) {
+  const lang = useLocale();
+  const source = useMemo(() => generate(trail, true), [trail, lang]);
+  const playback = useRef<{ index: number; path: number[]; playing: boolean } | null>(null);
+  const port = useRef<MessagePort | null>(null);
+  useEffect(() => () => port.current?.close(), []);
+
+  return (
+    <iframe
+      sandbox="allow-scripts"
+      translate="no"
+      title={t("Tour preview")}
+      srcDoc={source}
+      onLoad={(e) => {
+        const frame = e.currentTarget.contentWindow;
+        if (!frame) return;
+        port.current?.close();
+        const { port1, port2 } = new MessageChannel();
+        port.current = port1;
+        port1.onmessage = event => { playback.current = event.data; };
+        // This sandbox has an opaque origin. Only the bound frame gets the port.
+        frame.postMessage({ type: "demotrail-preview", state: playback.current }, "*", [port2]);
+      }}
+    />
+  );
+}
+
 export default function DemoTrail() {
-  const [history, write] = useState(() => initial(demo(), true)),
-    { trail, sample, at, pin } = history.current,
-    [preview, show] = useState(""),
+  const lang = useLocale();
+  const example = useMemo(() => demo(lang), [lang]);
+  const count = useMemo(() => new Intl.NumberFormat(lang), [lang]);
+  const ordinal = useMemo(() => new Intl.NumberFormat(lang, { minimumIntegerDigits: 2 }), [lang]);
+  const percent = useMemo(() => new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 1 }), [lang]);
+  const [history, write] = useState(() => initial(example, true)),
+    { trail: stored, sample, at, pin } = history.current,
+    trail = useMemo(() => present(stored, example), [stored, example]),
+    [preview, show] = useState(false),
     [notice, tell] = useState(""),
     [loading, working] = useState(false);
   const restore = useCallback((t: Trail) => write(initial(t)), []);
@@ -125,7 +161,7 @@ export default function DemoTrail() {
     try {
       change(duplicate(trail, at, newId()), { at: at + 1, sample: false });
     } catch (error) {
-      tell(error instanceof Error ? error.message : "Unable to duplicate screen.");
+      tell(error instanceof TrailError ? error.message : "Unable to duplicate screen.");
     }
   }
   function removeSpot() {
@@ -174,7 +210,7 @@ export default function DemoTrail() {
       return;
     }
     edit({
-      spots: [...screen.spots, { ...pos, label: "Continue", target: "" }],
+      spots: [...screen.spots, { ...pos, label: t("Continue"), [seed]: "Continue", target: "" }],
     });
     pick(screen.spots.length);
   }
@@ -185,31 +221,39 @@ export default function DemoTrail() {
     try {
       if (saved) {
         if (files[0].size > 80 * 1024 * 1024)
-          throw Error("Choose a project under 80 MB.");
-        const data = validate(JSON.parse(await files[0].text()));
+          throw new TrailError("Choose a project under 80 MB.");
+        const source = await files[0].text();
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(source);
+        } catch {
+          throw new TrailError("Could not read this project. Choose a valid DemoTrail JSON file.");
+        }
+        const data = validate(parsed);
         await verifyImages(data);
-        if (!screens.length || sample || confirm(localized("Replace the current tour?")))
+        if (!screens.length || sample || confirm(t("Replace the current tour?")))
           reset(data);
         return;
       }
       if (replace) {
         const { src } = await screenshot(files[0]);
-        const next = screens.map((s, i) => i === at ? { ...s, src } : s);
+        const next = screens.map((s, i) => i === at ? { ...s, src, [seed]: { ...s[seed], image: undefined } } : s);
         checkSize(next);
         change({ screens: next }, { sample: false });
         return;
       }
       const old = sample ? [] : screens;
       if (old.length + files.length > 50)
-        throw Error("Add up to 50 screens per tour.");
+        throw new TrailError("Add up to 50 screens per tour.");
       const next = [...old];
       for (const f of files) {
         next.push(await screenshot(f));
         checkSize(next);
       }
-      change({ screens: next, title: sample && trail.title === "Roam · A weekend outdoors" ? "My product tour" : trail.title }, { sample: false, at: old.length, pin: 0 });
+      const titleKey = sample && trail[seed] === "Roam · A weekend outdoors" ? "My product tour" : trail[seed];
+      change({ screens: next, title: titleKey ? t(titleKey) : trail.title, [seed]: titleKey }, { sample: false, at: old.length, pin: 0 });
     } catch (err) {
-      tell(err instanceof Error ? err.message : "Could not read those files.");
+      tell(err instanceof TrailError ? err.message : "Could not read those files.");
     } finally {
       working(false);
     }
@@ -269,7 +313,7 @@ export default function DemoTrail() {
           className="btn"
           disabled={!screen}
           onClick={() => {
-            show(generate(trail));
+            show(true);
             dialog.current?.showModal();
           }}
         >
@@ -286,13 +330,13 @@ export default function DemoTrail() {
           Export HTML
         </button>
       </div>
-      {notice && <p role="alert">{notice}</p>}
-      {loading && <p role="status">Preparing your screenshots…</p>}
+      {notice && <p role="alert" translate="no">{t(notice)}</p>}
+      {loading && <p role="status" translate="no">{t("Preparing your screenshots…")}</p>}
       <div className="panel dt-grid" inert={busy}>
         <section className="dt-left">
           <div className="row">
             <strong>Screens</strong>
-            <span className="muted">{screens.length} / 50</span>
+            <span className="muted" dir="ltr" translate="no">{count.format(screens.length)} / {count.format(50)}</span>
           </div>
           <div className="dt-list">
             {screens.map((s, i) => (
@@ -303,8 +347,8 @@ export default function DemoTrail() {
                 onClick={() => goto(i)}
               >
                 <img src={s.src} alt="" />
-                <span>
-                  {String(i + 1).padStart(2, "0")} · {s.title ? <bdi translate="no">{s.title}</bdi> : "Untitled"}
+                <span translate="no">
+                  {ordinal.format(i + 1)} · <bdi>{s.title || t("Untitled")}</bdi>
                 </span>
               </button>
             ))}
@@ -322,7 +366,7 @@ export default function DemoTrail() {
           <>
             <div className="dt-center">
               <div className="row dt-bar">
-                <b>Step {at + 1}</b>
+                <b translate="no">{t("Step {number}", { number: count.format(at + 1) })}</b>
                 <button type="button" className="btn" title="Undo" aria-label="Undo" disabled={!history.past.length} onClick={() => undo()}><Undo2 /></button>
                 <button type="button" className="btn" title="Redo" aria-label="Redo" disabled={!history.future.length} onClick={() => undo(true)}><Redo2 /></button>
                 <button type="button" className="btn" title="Duplicate screen" aria-label="Duplicate screen" disabled={screens.length >= 50} onClick={copyScreen}><Copy /></button>
@@ -350,7 +394,7 @@ export default function DemoTrail() {
                   className="btn"
                   aria-label="Delete screen" title="Delete screen"
                   onClick={() => {
-                    if (confirm(localized("Remove this screen and its hotspots?"))) {
+                    if (confirm(t("Remove this screen and its hotspots?"))) {
                       change(removeScreen(trail, screen.id));
                       goto(Math.max(0, at - 1));
                     }
@@ -378,7 +422,8 @@ export default function DemoTrail() {
                       <button
                         type="button"
                         key={i}
-                        aria-label={"Select hotspot " + (i + 1)}
+                        translate="no"
+                        aria-label={t("Select hotspot {number}", { number: count.format(i + 1) })}
                         className="dt-pin"
                         aria-pressed={pin === i}
                         style={{ left: p.x + "%", top: p.y + "%" }}
@@ -409,7 +454,7 @@ export default function DemoTrail() {
                             update(point(e.clientX, e.clientY), "drag");
                         }}
                       >
-                        {i + 1}
+                        {count.format(i + 1)}
                       </button>
                     ))}
                   </div>
@@ -425,8 +470,8 @@ export default function DemoTrail() {
                 Step title
                 <input
                   className="field"
-                  maxLength={200} value={screen.title}
-                  onChange={(e) => edit({ title: e.target.value }, "step")}
+                  dir="auto" maxLength={200} value={screen.title}
+                  onChange={(e) => edit({ title: e.target.value, [seed]: { ...screen[seed], title: undefined, copies: undefined, base: undefined } }, "step")}
                 />
               </label>
               <label>
@@ -434,8 +479,8 @@ export default function DemoTrail() {
                 <textarea
                   className="field"
                   rows={2}
-                  maxLength={2000} value={screen.note}
-                  onChange={(e) => edit({ note: e.target.value }, "note")}
+                  dir="auto" maxLength={2000} value={screen.note}
+                  onChange={(e) => edit({ note: e.target.value, [seed]: { ...screen[seed], note: undefined } }, "note")}
                 />
               </label>
               <div className="row">
@@ -448,7 +493,7 @@ export default function DemoTrail() {
                     aria-pressed={pin === i}
                     onClick={() => pick(i)}
                   >
-                    {i + 1}
+                    {count.format(i + 1)}
                   </button>
                 ))}
                 <button
@@ -466,8 +511,8 @@ export default function DemoTrail() {
                     Tooltip
                     <input
                       className="field"
-                      maxLength={160} value={spot.label}
-                      onChange={(e) => update({ label: e.target.value }, "label")}
+                      dir="auto" maxLength={160} value={spot.label}
+                      onChange={(e) => update({ label: e.target.value, [seed]: undefined }, "label")}
                     />
                   </label>
                   <label>
@@ -480,7 +525,7 @@ export default function DemoTrail() {
                       <option value="">Next screen · wrap at end</option>
                       {screens.map((s, i) => (
                         <option translate="no" key={s.id} value={s.id}>
-                          {i + 1}. {s.title}
+                          {count.format(i + 1)}. {s.title}
                         </option>
                       ))}
                     </select>
@@ -488,9 +533,9 @@ export default function DemoTrail() {
                   <div className="dt-split">
                     {(["x", "y"] as const).map((k) => (
                       <label key={k}>
-                        {k.toUpperCase()} · {spot[k]}%
+                        <bdi dir="ltr" translate="no">{k.toUpperCase()} · {percent.format(spot[k] / 100)}</bdi>
                         <input
-                          type="range" step="0.1"
+                          type="range" dir="ltr" step="0.1" aria-valuetext={percent.format(spot[k] / 100)}
                           min="1"
                           max="99"
                           value={spot[k]}
@@ -529,8 +574,8 @@ export default function DemoTrail() {
           Tour title
           <input
             className="field"
-            maxLength={200} value={trail.title}
-            onChange={(e) => change({ title: e.target.value }, undefined, "title")}
+            dir="auto" maxLength={200} value={trail.title}
+            onChange={(e) => change({ title: e.target.value, [seed]: undefined }, undefined, "title")}
           />
         </label>
         <label>
@@ -542,9 +587,9 @@ export default function DemoTrail() {
               change({ frame: e.target.value as Trail["frame"] })
             }
           >
-            <option>Browser</option>
-            <option>Phone</option>
-            <option>None</option>
+            <option value="Browser">Browser</option>
+            <option value="Phone">Phone</option>
+            <option value="None">None</option>
           </select>
         </label>
         <label>
@@ -558,7 +603,11 @@ export default function DemoTrail() {
         <label>
           Autoplay delay
           <select className="field" value={trail.delay ?? 4} onChange={e => change({ delay: Number(e.target.value) })}>
-            {Array.from({ length: 14 }, (_, i) => <option value={i + 2} key={i + 2}>{i + 2} seconds</option>)}
+            {Array.from({ length: 14 }, (_, i) => (
+              <option translate="no" value={i + 2} key={i + 2}>
+                {plural(i + 2, "{count} second", "{count} seconds")}
+              </option>
+            ))}
           </select>
         </label>
         <button
@@ -586,9 +635,9 @@ export default function DemoTrail() {
           onClick={() => {
             if (
               !screens.length ||
-              confirm(localized("Start a new tour? Unsaved edits will be lost."))
+              confirm(t("Start a new tour? Unsaved edits will be lost."))
             )
-              reset({ ...demo(), title: "My product tour", screens: [] });
+              reset({ ...example, title: t("My product tour"), [seed]: "My product tour", screens: [] });
           }}
         >
           <FilePlus2 />
@@ -600,9 +649,9 @@ export default function DemoTrail() {
           onClick={() => {
             if (
               !screens.length ||
-              confirm(localized("Replace your tour with the example?"))
+              confirm(t("Replace your tour with the example?"))
             )
-              reset(demo(), true);
+              reset(example, true);
           }}
         >
           Load sample
@@ -613,16 +662,15 @@ export default function DemoTrail() {
           <input type="checkbox" checked={draft.enabled} disabled={busy || draft.disabled} onChange={draft.toggle} />
           Remember draft on this device
         </label>
-        <span className="muted" role="status">{draft.status}</span>
+        <span className="muted" role="status" translate="no">{draft.status && t(draft.status)}</span>
         {draft.available && <button type="button" className="btn" disabled={busy || draft.disabled && !!screen} onClick={draft.resume}>Restore draft</button>}
         {draft.available && <button type="button" className="btn" disabled={busy} onClick={draft.clear}>Clear draft</button>}
       </div>
-      <p className="muted">
-        {sample ? "Adding your first images replaces this sample. " : ""}Paste or drop
-        PNG, JPG or WebP files anywhere. Exports include every screenshot.
-        Review sensitive information before sharing.
+      <p className="muted" translate="no">
+        {sample ? t("Adding your first images replaces this sample.") + " " : ""}
+        {t("Paste or drop PNG, JPG or WebP files anywhere. Exports include every screenshot. Review sensitive information before sharing.")}
       </p>
-      <dialog aria-label="Tour preview" ref={dialog} onClose={() => show("")}>
+      <dialog aria-label="Tour preview" ref={dialog} onClose={() => show(false)}>
         <button
           type="button"
           className="btn"
@@ -631,13 +679,7 @@ export default function DemoTrail() {
           <X />
           Close preview
         </button>
-        {preview && (
-          <iframe
-            sandbox="allow-scripts"
-            title="Tour preview"
-            srcDoc={preview}
-          />
-        )}
+        {preview && <TourPreview trail={trail} />}
       </dialog>
     </div>
   );

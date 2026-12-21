@@ -17,7 +17,7 @@
 }
 .demotrail .dt-top > div,
 .demotrail .dt-bar b {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .demotrail .dt-top p {
   margin-top: 4px;
@@ -83,7 +83,7 @@
 }
 .demotrail .dt-list span {
   display: block;
-  text-align: left;
+  text-align: start;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -124,6 +124,9 @@
 }
 .demotrail .dt-bar {
   gap: 4px;
+}
+[dir="rtl"] .demotrail .dt-bar button svg {
+  transform: scaleX(-1);
 }
 .demotrail .dt-bar .btn,
 .demotrail .dt-right .row .btn {
@@ -364,6 +367,11 @@
 @media (max-width: 1090px) {
   .demotrail .dt-bottom {
     grid-template-columns: 2fr 1fr 94px 1fr;
+  }
+}
+@media (min-width: 1091px) {
+  html:not([lang="en"]) .demotrail .dt-bottom {
+    grid-template-columns: minmax(170px, 2fr) minmax(144px, 1fr) 90px minmax(150px, 1fr);
   }
 }
 @media (max-width: 1000px) {

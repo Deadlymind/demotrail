@@ -1,4 +1,4 @@
-import { localized } from "../app/language";
+import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { validate, type Trail } from "./trail";
 
@@ -66,7 +66,7 @@ export function useDraft(trail: Trail, restore: (t: Trail) => void) {
   }, [enabled, trail, saved]);
 
   function clear() {
-    if (!confirm(localized("Delete the saved draft from this device? Your open tour will stay here."))) return;
+    if (!confirm(t("Delete the saved draft from this device? Your open tour will stay here."))) return;
     enable(false);
     report("Removing…");
     disk(null).then(() => { remember(undefined); report(""); })
@@ -74,7 +74,7 @@ export function useDraft(trail: Trail, restore: (t: Trail) => void) {
   }
   function toggle() {
     if (enabled) return clear();
-    if (saved && !confirm(localized("Replace the saved draft with this tour?"))) return;
+    if (saved && !confirm(t("Replace the saved draft with this tour?"))) return;
     enable(true);
   }
   const waiting = status === "Checking drafts…";
@@ -83,7 +83,7 @@ export function useDraft(trail: Trail, restore: (t: Trail) => void) {
     disabled: waiting || status === "Removing…" || (!enabled && !trail.screens.length),
     available: !enabled && saved,
     resume: () => {
-      if (saved && confirm(localized("Replace this tour with your saved draft?"))) {
+      if (saved && confirm(t("Replace this tour with your saved draft?"))) {
         restore(saved);
         enable(true);
         report("Draft restored");

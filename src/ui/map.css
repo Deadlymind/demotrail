@@ -24,9 +24,6 @@
 }
 .map-arrow {
   fill: var(--rail);
-  stroke: var(--ground);
-  stroke-width: 3;
-  paint-order: stroke;
   pointer-events: none;
 }
 .map-reach {

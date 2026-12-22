@@ -505,6 +505,12 @@ test("a draft of the first version moves over", async ({ page }) => {
 test("a project file brings everything back", async ({ page }) => {
   await open(page);
   await page.getByLabel("Tour title").fill("Plants & friends");
+  // A stop without a title takes the name of its new picture, and no name is too long for the file.
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator(".stop-tools").getByRole("button", { name: "Replace" }).click()]);
+  await chooser.setFiles(secret(`${"water the basil ".repeat(14)}.png`));
+  await expect(title).toHaveValue(/^water the basil/);
   await page.getByRole("button", { name: "Download", exact: true }).click();
   await turn(page, /^Project file/);
   const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Save project" }).click());
@@ -535,6 +541,7 @@ test("the look changes as a theme or piece by piece", async ({ page }) => {
   await expect(stage).toHaveAttribute("data-look", "subtitles");
   await page.getByLabel("Colour of the markers", { exact: true }).fill("#ff0055");
   await expect.poll(() => stage.evaluate((element) => element.style.getPropertyValue("--dt-accent"))).toBe("#ff0055");
+  await shoot(page, "app-look-colours");
   await page.keyboard.press("ControlOrMeta+z");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(stage).toHaveAttribute("data-look", "signpost");
@@ -658,10 +665,25 @@ test("the notes stay with the presenter", async ({ page }) => {
 test("everything on the home page is the real thing", async ({ page }) => {
   test.setTimeout(120_000);
   const problems = watch(page);
+  // How solid the large picture is, from its first moment on.
+  await page.addInitScript(() => {
+    const seen: number[] = [];
+    Object.assign(window, { solid: seen });
+    const look = () => {
+      const picture = document.querySelector(".hero .dt-picture:not(.dt-old)");
+      if (picture) seen.push(Number(getComputedStyle(picture).opacity));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await page.goto("/");
   const mark = page.locator(".hero .dt-mark").first();
   await expect(mark).toBeVisible();
   await settle(page, 1200);
+  expect(await page.evaluate(() => Math.min(...(window as unknown as { solid: number[] }).solid))).toBe(1);
+  // The ring has the same middle as its marker.
+  const [ring, disc] = [await middle(mark.locator(".dt-ring")), await middle(mark.locator(".dt-disc"))];
+  expect(Math.hypot(ring.x - disc.x, ring.y - disc.y)).toBeLessThan(1.5);
   // Through the tour by its markers, then a marker of one's own.
   for (const title of ["The pointer leads", "One thing at a time", "Cover what is private", "Put up your own"]) {
     await mark.click();

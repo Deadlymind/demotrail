@@ -352,8 +352,6 @@
 .beginning .bare {
   margin-inline-start: -16px;
   color: #ffffff;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .beginning .bare:hover:not(:disabled) {
   background: var(--blue-deep);

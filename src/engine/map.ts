@@ -129,7 +129,8 @@ export function planMap(chart: Chart, sizes: MapSizes, flip = false, perRow = Nu
     const points: Corner[] = [[x1, y1]];
     if (leaves) points.push([turnX(leaves), y1], [turnX(leaves), y]);
     if (joins) points.push([turnX(joins), y], [turnX(joins), y2]);
-    points.push([x2, y2]);
+    // The line ends under its arrow, so nothing of it sticks out beside the tip.
+    points.push([Math.max(x2 - Math.min(plateW / 2 + 6, column / 2 - 1), points[points.length - 1][0]), y2]);
     return { track, points, x2, y2 };
   });
 
@@ -183,7 +184,7 @@ export function planMap(chart: Chart, sizes: MapSizes, flip = false, perRow = Nu
   const lines = ways.map(({ track, x2, y2 }, index) => {
     const middle = knobs.get(index) ?? { x: 0, y: 0 };
     const path = pieces[index].map(({ row, points }) => bend(points.map(([x, y]): Corner => [mirror(x), y + down[row]]), sizes.round)).join("");
-    return { track, path, middle: fold(middle.x, middle.y), arrow: fold(x2 - plateW / 2 - 3, y2, rowOf(x2)) };
+    return { track, path, middle: fold(middle.x, middle.y), arrow: fold(x2 - plateW / 2 + 1, y2, rowOf(x2)) };
   });
   return { width, height, stops: chart.places.map((place) => ({ ...place, ...fold(columnX(place.column), laneY[place.lane]) })), lines };
 }

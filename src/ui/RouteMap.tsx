@@ -36,6 +36,37 @@ type Props = {
 
 export const lineKey = (track: Pick<Track, "from" | "to">): string => `${track.from}>${track.to}`;
 
+/** What is seen of a stop: its picture with its name, or only its number. */
+function Face({ stop, at, high, onlyNumber, children }: { stop: MapStop; at: number; high: number; onlyNumber: boolean; children: ReactNode }) {
+  const name = nameOf(stop, at);
+  if (onlyNumber) {
+    return (
+      <span className="map-plate" style={{ height: high }}>
+        <b aria-hidden="true">{at + 1}</b>
+        <span className="unseen">
+          {`${at + 1}. ${name}`} {children}
+        </span>
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="map-plate" style={{ height: high }}>
+        {/* biome-ignore lint/performance/noImgElement: the visitor's own picture, already on this device */}
+        <img src={stop.src} alt="" draggable={false} loading="lazy" />
+        <b>{at + 1}</b>
+      </span>
+      <span className="map-name" data-user-content="" dir="auto">
+        {name}
+      </span>
+      {children}
+    </>
+  );
+}
+
+/** Closed lines lie at the bottom, so that they leave no trace on one that is open. */
+const layers = { closed: 0, lost: 0, back: 1, open: 1, chosen: 2 };
+
 /** The whole tour as a map: every stop a plate, every marker a line. */
 export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLine, lineLabel, selected, selectedLine, onStop, onConnect, note, onlyNumbers = false, className = "" }: Props) {
   const lang = useLocale();
@@ -54,10 +85,14 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
     if (stop.y - plateH / 2 < box.scrollTop + 10 || stop.y + plateH > box.scrollTop + box.clientHeight - 10) box.scrollTo({ top: stop.y - box.clientHeight / 2, behavior: "smooth" });
   }, [selected, plan, plateW, plateH]);
 
-  /** Closed lines lie at the bottom, so that they leave no trace on one that is open. */
-  const stateOf = (track: Track) => (closed?.has(lineKey(track)) ? "closed" : lost?.[track.from] ? "lost" : selectedLine === lineKey(track) ? "chosen" : track.back ? "back" : "open");
-  const layer = { closed: 0, lost: 0, back: 1, open: 1, chosen: 2 };
-  const lines = plan.lines.map((line) => ({ ...line, state: stateOf(line.track) })).sort((one, other) => layer[one.state] - layer[other.state]);
+  const stateOf = (track: Track): keyof typeof layers => (closed?.has(lineKey(track)) ? "closed" : lost?.[track.from] ? "lost" : selectedLine === lineKey(track) ? "chosen" : track.back ? "back" : "open");
+  const lines = plan.lines.map((line) => ({ ...line, state: stateOf(line.track) })).sort((one, other) => layers[one.state] - layers[other.state]);
+
+  const faceOf = (at: number) => (
+    <Face stop={stops[at]} at={at} high={plateH} onlyNumber={onlyNumbers}>
+      {note?.(at)}
+    </Face>
+  );
 
   const place = (event: { clientX: number; clientY: number }) => {
     const box = field.current?.getBoundingClientRect();
@@ -112,31 +147,10 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
           : null}
         {plan.stops.map(({ at, x, y }) => {
           const stop = stops[at];
-          const name = nameOf(stop, at);
-          const inside = onlyNumbers ? (
-            <span className="map-plate" style={{ height: plateH }}>
-              <b aria-hidden="true">{at + 1}</b>
-              <span className="unseen">
-                {`${at + 1}. ${name}`} {note?.(at)}
-              </span>
-            </span>
-          ) : (
-            <>
-              <span className="map-plate" style={{ height: plateH }}>
-                {/* biome-ignore lint/performance/noImgElement: the visitor's own picture, already on this device */}
-                <img src={stop.src} alt="" draggable={false} loading="lazy" />
-                <b>{at + 1}</b>
-              </span>
-              <span className="map-name" data-user-content="" dir="auto">
-                {name}
-              </span>
-              {note?.(at)}
-            </>
-          );
           const common = {
             className: "map-stop",
             style: { left: x - plateW / 2, top: y - plateH / 2, width: plateW },
-            title: onlyNumbers ? name : undefined,
+            title: onlyNumbers ? nameOf(stop, at) : undefined,
             "data-stop": at,
             "data-lost": lost?.[at] || undefined,
             "data-end": ends?.[at] || undefined,
@@ -144,11 +158,11 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
           };
           return onStop ? (
             <button key={stop.id} type="button" {...common} aria-pressed={selected === at} onClick={() => onStop(at)} onKeyDown={(event) => walk(event, at)}>
-              {inside}
+              {faceOf(at)}
             </button>
           ) : (
             <div key={stop.id} {...common}>
-              {inside}
+              {faceOf(at)}
             </div>
           );
         })}

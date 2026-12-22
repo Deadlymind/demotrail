@@ -1,6 +1,7 @@
-import { pageMetadata, FAQ } from "../pages";
-
-export const metadata = pageMetadata("/faq/", "FAQ");
 export default function Page() {
-  return <FAQ />;
+  return (
+    <div className="page words">
+      <h1>faq</h1>
+    </div>
+  );
 }

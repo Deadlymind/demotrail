@@ -1,12 +1,11 @@
 "use client";
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
-    <section className="panel stack">
-      <h1>We couldn’t display this workspace.</h1>
-      <p>Try again, or reopen it with a smaller file.</p>
-      <button className="btn" type="button" onClick={reset}>
+    <div className="page words">
+      <h1>Something broke down here</h1>
+      <button type="button" className="button main" onClick={reset}>
         Try again
       </button>
-    </section>
+    </div>
   );
 }

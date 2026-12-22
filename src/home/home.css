@@ -1,0 +1,615 @@
+/* The home page: one motorway sign, its post, and a signpost at the end. */
+
+.home {
+  overflow-x: clip;
+}
+.hero {
+  --line-y: 15px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(390px, 1fr);
+  min-height: min(calc(100svh - 84px), 1040px);
+  margin-inline: 20px;
+  padding: clamp(36px, 5.4svh, 58px) max(clamp(28px, 4.4vw, 72px), calc((100% - 1380px) / 2)) clamp(28px, 4svh, 42px);
+  border-radius: 34px;
+  background: var(--blue);
+  box-shadow:
+    inset 0 0 0 9px var(--blue),
+    inset 0 0 0 14px #ffffff;
+  color: #ffffff;
+}
+.hero-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(280px, 1fr);
+  gap: 20px clamp(28px, 4vw, 64px);
+  align-items: end;
+}
+.hero h1 {
+  font-size: clamp(36px, min(4.5vw, 8.2svh), 74px);
+}
+.hero-lead {
+  display: grid;
+  align-items: end;
+  min-height: 104px;
+  font-size: 18px;
+  line-height: 1.42;
+}
+.hero-own {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  line-height: 1.3;
+}
+.hero-own > span {
+  font-weight: 800;
+}
+.hero-own input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--night);
+  font-size: 18px;
+  font-weight: 700;
+}
+.hero-own input::placeholder {
+  color: #5a6a90;
+}
+.hero-own small {
+  font-size: 16px;
+}
+.hero-own .button {
+  border-color: #ffffff;
+  background: none;
+  color: #ffffff;
+}
+.hero-own .button:hover {
+  background: #ffffff;
+  color: var(--blue);
+}
+
+.hero-line {
+  display: flex;
+  align-items: flex-start;
+  margin-top: clamp(18px, 3svh, 30px);
+}
+.hero-line nav {
+  flex: 1;
+  min-width: 0;
+}
+.hero-line ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--all), minmax(0, 1fr));
+}
+.hero-line li {
+  position: relative;
+}
+.hero-line li::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--line-y) - 6px);
+  inset-inline: 14px -16px;
+  height: 12px;
+  background: #ffffff;
+}
+.hero-line li button {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+  width: 100%;
+  min-height: 44px;
+  padding-inline-end: 22px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.hero-line li i {
+  width: 30px;
+  height: 30px;
+  border: 8px solid #ffffff;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.hero-line li[data-been] i {
+  background: #ffffff;
+}
+.hero-line li button:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+.hero-line li button[aria-current] {
+  font-weight: 900;
+}
+/* You are here. */
+.hero-line ol::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--line-y) - 19px);
+  inset-inline-start: calc(var(--at) * 100% / var(--all) - 4px);
+  width: 38px;
+  height: 38px;
+  border: 10px solid var(--yellow);
+  border-radius: 50%;
+  background: var(--night);
+  box-shadow: 0 0 0 4px #ffffff;
+  pointer-events: none;
+  transition: inset-inline-start 0.82s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.hero-go {
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: 270px;
+  min-height: 56px;
+  margin-top: calc(var(--line-y) - 28px);
+  margin-inline-end: 24px;
+  padding: 11px 12px 7px 24px;
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--night);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.05;
+  text-decoration: none;
+}
+[dir="rtl"] .hero-go {
+  padding: 11px 24px 7px 12px;
+}
+.hero-go::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  inset-inline-end: -19px;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 8px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.hero-go:hover {
+  background: #ffd23d;
+}
+
+.hero-scene {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 54px;
+  gap: 12px;
+  align-items: center;
+  min-height: 0;
+  margin-top: clamp(14px, 2.2svh, 24px);
+}
+.hero-step {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+}
+.hero-step:hover:not(:disabled) {
+  background: #ffffff;
+  color: var(--blue);
+}
+.hero-step:disabled {
+  opacity: 0.4;
+}
+[dir="rtl"] .hero-step svg {
+  transform: scaleX(-1);
+}
+.hero-stage {
+  position: relative;
+  height: 100%;
+}
+.hero-player,
+.hero-first {
+  position: absolute;
+  inset: 0;
+}
+.hero-player.dt {
+  --dt-font: var(--type);
+  background: none;
+}
+.hero-first {
+  display: grid;
+  place-items: end center;
+  padding-top: 30px;
+}
+.hero-first img {
+  width: auto;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.hero-stage[data-placing] .dt-glass {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Ccircle cx='22' cy='22' r='15' fill='%230a1b3d' stroke='%23fff' stroke-width='12'/%3E%3Ccircle cx='22' cy='22' r='13' fill='%230a1b3d' stroke='%23ffc400' stroke-width='8'/%3E%3C/svg%3E")
+      22 22,
+    crosshair;
+}
+
+/* The post of the sign runs down the page. Every part of the page is a stop on it. */
+.route {
+  --post: 14px;
+  --left: calc(var(--side) + 34px);
+  position: relative;
+  display: grid;
+  gap: clamp(88px, 11vw, 160px);
+  padding-block: clamp(80px, 9vw, 130px) clamp(96px, 11vw, 160px);
+  padding-inline-start: calc(var(--left) + 70px);
+}
+.route::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: var(--left);
+  width: var(--post);
+  background: var(--rail);
+}
+.route > section {
+  position: relative;
+  min-width: 0;
+}
+.route > section::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline-start: calc(-70px - 15px);
+  width: 44px;
+  height: 44px;
+  border: 11px solid var(--rail);
+  border-radius: 50%;
+  background: var(--ground);
+}
+.route h2 + p {
+  margin-top: 18px;
+  max-width: 64ch;
+  font-size: 19px;
+}
+
+.fork header {
+  max-width: 900px;
+}
+.fork-map {
+  margin: 26px -20px 0;
+}
+.fork-news {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+  min-height: 84px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 2px solid var(--line);
+}
+.fork-news p {
+  max-width: 74ch;
+}
+.fork-news .button {
+  flex: none;
+}
+
+.private {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 60px);
+  align-items: start;
+}
+.private::before {
+  display: none;
+}
+.private-picture {
+  position: relative;
+  align-self: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.private-picture img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  outline: 1px solid var(--line);
+}
+.private .choice {
+  margin-top: 24px;
+}
+.glass {
+  margin-top: 26px;
+}
+.glass-view {
+  aspect-ratio: 500 / 142;
+  border: 6px solid var(--rail);
+  border-radius: 12px;
+  background-color: #ffffff;
+  background-position: calc(var(--x) * 100%) calc(var(--y) * 100%);
+  background-size: calc(var(--zoom) * 100%) auto;
+}
+.glass figcaption {
+  margin-top: 10px;
+  min-height: 3.1em;
+  font-weight: 700;
+}
+
+/* The signpost. */
+.places {
+  padding-block: clamp(72px, 8vw, 116px) 0;
+  background: var(--yellow);
+  color: var(--night);
+}
+.places :focus-visible {
+  outline-color: var(--night);
+}
+.places .page {
+  --left: calc(var(--side) + 34px);
+  position: relative;
+}
+.places .page > h2,
+.places-lead {
+  margin-inline-start: 104px;
+}
+.places .page::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: calc(-1 * clamp(72px, 8vw, 116px));
+  bottom: 0;
+  inset-inline-start: calc(var(--left) - 3px);
+  width: 20px;
+  background: var(--night);
+}
+.places-lead {
+  margin-top: 14px;
+  max-width: 60ch;
+  font-size: 19px;
+}
+.boards {
+  position: relative;
+  display: grid;
+  gap: 26px;
+  margin-top: 44px;
+  padding-bottom: clamp(72px, 8vw, 116px);
+}
+.board {
+  padding-inline-end: 54px;
+}
+.board:nth-child(1) {
+  margin-inline-end: 9%;
+}
+.board:nth-child(3) {
+  margin-inline-end: 4%;
+}
+.board-plate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px 40px;
+  align-items: center;
+  padding: 34px 26px 30px 104px;
+}
+[dir="rtl"] .board-plate {
+  padding: 34px 104px 30px 26px;
+}
+/* The two bolts that hold a board on the post. */
+.board-plate::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 34px;
+  top: 28px;
+  bottom: 28px;
+  width: 14px;
+  background:
+    radial-gradient(circle at 50% 7px, #ffffff 6.5px, #ffffff00 7px),
+    radial-gradient(circle at 50% calc(100% - 7px), #ffffff 6.5px, #ffffff00 7px);
+}
+.board h3 {
+  font-size: clamp(24px, 2.5vw, 32px);
+  font-weight: 900;
+}
+.board p {
+  margin-top: 6px;
+  max-width: 60ch;
+}
+.board .button {
+  min-width: 210px;
+  min-height: 52px;
+  border-color: #ffffff;
+  background: #ffffff;
+  color: var(--night);
+  font-weight: 800;
+}
+.board .button:hover:not(:disabled) {
+  background: var(--yellow);
+  border-color: var(--yellow);
+}
+.board .button:disabled {
+  background: none;
+  color: #ffffff;
+}
+.board pre {
+  overflow-x: auto;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--night);
+  color: #dce7fb;
+  font: 15px/1.5 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  white-space: pre;
+}
+.board video {
+  width: min(100%, 520px);
+  margin-top: 16px;
+  border-radius: 6px;
+}
+
+.last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px 60px;
+  padding-block: clamp(72px, 8vw, 120px);
+}
+.last > div {
+  flex: 1 1 520px;
+}
+.last p {
+  margin-top: 16px;
+  max-width: 60ch;
+  font-size: 19px;
+}
+.last .button {
+  min-height: 60px;
+  padding: 14px 28px 10px;
+  font-size: 20px;
+}
+.home + * {
+  border-top: 2px solid var(--line);
+}
+
+@media (max-width: 1000px) {
+  .hero-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-lead {
+    min-height: 0;
+    max-width: 62ch;
+  }
+  .private {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .board-plate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-inline: 8px;
+    padding: 30px 20px 24px;
+    border-radius: 24px;
+    box-shadow:
+      inset 0 0 0 5px var(--blue),
+      inset 0 0 0 8px #ffffff;
+  }
+  .hero h1 {
+    font-size: clamp(33px, 9.6vw, 46px);
+  }
+  .hero-lead {
+    font-size: 17px;
+  }
+  .hero-line {
+    display: contents;
+  }
+  .hero-line nav {
+    order: 1;
+    flex: none;
+    margin-top: 20px;
+  }
+  .hero-line li button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .hero-line li:last-child::before {
+    display: none;
+  }
+  .hero-line ol {
+    margin-inline-end: calc(-100% / var(--all) + 34px);
+  }
+  .hero-scene {
+    order: 2;
+    display: block;
+    height: 500px;
+    margin-top: 4px;
+  }
+  .hero-step {
+    display: none;
+  }
+  .hero-go {
+    order: 3;
+    justify-content: center;
+    max-width: none;
+    min-height: 58px;
+    margin: 16px 0 0;
+    padding: 14px 20px 10px !important;
+    text-align: center;
+  }
+  .hero-go::after {
+    display: none;
+  }
+  .route {
+    --left: var(--side);
+    --post: 8px;
+    padding-inline-start: calc(var(--side) + 28px);
+  }
+  .route > section::before {
+    inset-inline-start: calc(-28px - 10px);
+    top: 1px;
+    width: 28px;
+    height: 28px;
+    border-width: 7px;
+  }
+  .private::before {
+    display: block;
+  }
+  .private-picture {
+    order: 2;
+  }
+  .private {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fork-map {
+    margin-inline: -28px calc(-1 * var(--side));
+  }
+  .fork-news {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .places .page {
+    --left: calc(var(--side) + 4px);
+  }
+  .places .page > h2,
+  .places-lead {
+    margin-inline-start: 40px;
+  }
+  .places .page::before {
+    width: 12px;
+  }
+  .board,
+  .board:nth-child(1),
+  .board:nth-child(3) {
+    margin-inline-end: 0;
+    padding-inline-end: 20px;
+  }
+  .board-plate,
+  [dir="rtl"] .board-plate {
+    padding: 28px 20px 24px 40px;
+  }
+  [dir="rtl"] .board-plate {
+    padding: 28px 40px 24px 20px;
+  }
+  .board-plate::before {
+    inset-inline-start: 13px;
+  }
+  .board .button {
+    width: 100%;
+  }
+  .last .button {
+    width: 100%;
+  }
+}

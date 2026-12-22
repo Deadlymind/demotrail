@@ -1,6 +1,7 @@
-import { pageMetadata, Privacy } from "../pages";
-
-export const metadata = pageMetadata("/privacy/", "Privacy");
 export default function Page() {
-  return <Privacy />;
+  return (
+    <div className="page words">
+      <h1>privacy</h1>
+    </div>
+  );
 }

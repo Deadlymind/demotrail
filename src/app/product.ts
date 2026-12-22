@@ -1,10 +1,14 @@
 export const product = {
   name: "DemoTrail",
   id: "demotrail",
-  headline: "Turn screenshots into a clickable product tour.",
-  guide:
-    "Connect screens with hotspots, preview the tour and export a standalone HTML demo.",
+  headline: "Turn screenshots into a tour people can follow",
+  about: "Put yellow markers on your screenshots and lead people from one to the next. Get one HTML file, an embed or a video. Free, and nothing is uploaded.",
   url: "https://demotrail.deadlymind.com",
-  color: "#5d44d7",
+  source: "https://github.com/Deadlymind/demotrail",
 } as const;
-export { MousePointerClick as Mark } from "lucide-react";
+
+export const pages = [
+  { href: "/editor/", title: "Editor" },
+  { href: "/guide/", title: "How it works" },
+  { href: "/faq/", title: "FAQ" },
+] as const;

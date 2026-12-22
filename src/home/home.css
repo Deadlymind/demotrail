@@ -5,13 +5,14 @@
 }
 .hero {
   --line-y: 15px;
+  /* At least 40% of the width in height, so the picture is never less than two thirds as wide as the sign. */
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(390px, 1fr);
-  min-height: min(calc(100svh - 84px), 1040px);
+  grid-template-rows: auto auto minmax(max(400px, 40vw), 1fr);
+  min-height: min(calc(100svh - 84px), 1080px);
   margin-inline: 20px;
-  padding: clamp(36px, 5.4svh, 58px) max(clamp(28px, 4.4vw, 72px), calc((100% - 1380px) / 2)) clamp(28px, 4svh, 42px);
+  padding: clamp(32px, 4svh, 48px) max(clamp(28px, 4.4vw, 72px), calc((100% - 1380px) / 2)) clamp(26px, 3.2svh, 38px);
   border-radius: 34px;
   background: var(--blue);
   box-shadow:
@@ -19,34 +20,30 @@
     inset 0 0 0 14px #ffffff;
   color: #ffffff;
 }
-.hero-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1.95fr) minmax(280px, 1fr);
-  gap: 20px clamp(28px, 4vw, 64px);
-  align-items: end;
-}
 .hero h1 {
-  font-size: clamp(36px, min(4.5vw, 8.2svh), 74px);
+  font-size: clamp(36px, 3.85vw, 60px);
 }
 .hero-lead {
-  display: grid;
-  align-items: end;
-  min-height: 104px;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
   font-size: 18px;
-  line-height: 1.42;
+  line-height: 1.4;
 }
 .hero-own {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
   line-height: 1.3;
 }
 .hero-own > span {
   font-weight: 800;
 }
 .hero-own input {
-  width: 100%;
-  min-height: 48px;
+  width: 340px;
+  max-width: 100%;
+  min-height: 44px;
   padding: 8px 14px 4px;
   border: 0;
   border-radius: 6px;
@@ -57,9 +54,6 @@
 }
 .hero-own input::placeholder {
   color: #5a6a90;
-}
-.hero-own small {
-  font-size: 16px;
 }
 .hero-own .button {
   border-color: #ffffff;
@@ -74,7 +68,7 @@
 .hero-line {
   display: flex;
   align-items: flex-start;
-  margin-top: clamp(18px, 3svh, 30px);
+  margin-top: 14px;
 }
 .hero-line nav {
   flex: 1;
@@ -151,7 +145,8 @@
   margin-top: calc(var(--line-y) - 28px);
   margin-inline-end: 24px;
   padding: 11px 12px 7px 24px;
-  border-radius: 8px;
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
   background: var(--yellow);
   color: var(--night);
   font-size: 20px;
@@ -171,36 +166,50 @@
   width: 40px;
   height: 40px;
   margin-top: -20px;
-  border-radius: 8px;
+  border-start-end-radius: 9px;
   background: inherit;
   transform: rotate(45deg);
+}
+[dir="rtl"] .hero-go::after {
+  transform: rotate(-45deg);
 }
 .hero-go:hover {
   background: #ffd23d;
 }
 
 .hero-scene {
-  display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) 54px;
-  gap: 12px;
-  align-items: center;
+  position: relative;
   min-height: 0;
-  margin-top: clamp(14px, 2.2svh, 24px);
+  margin-top: 14px;
+  container-type: size;
 }
+/* The two buttons sit on the edges of the picture, which is 16 to 10. */
 .hero-step {
+  position: absolute;
+  top: 34%;
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
-  border: 3px solid #ffffff;
+  width: 56px;
+  height: 56px;
+  border: 4px solid var(--blue);
   border-radius: 50%;
-}
-.hero-step:hover:not(:disabled) {
   background: #ffffff;
   color: var(--blue);
 }
+.hero-step[data-way="back"] {
+  inset-inline-start: max(-14px, calc(50cqw - 80cqh - 28px));
+}
+.hero-step[data-way="next"] {
+  inset-inline-end: max(-14px, calc(50cqw - 80cqh - 28px));
+}
+.hero-step:hover:not(:disabled) {
+  background: var(--wash);
+}
+.dark .hero-step:hover:not(:disabled) {
+  background: #dce7fb;
+}
 .hero-step:disabled {
-  opacity: 0.4;
+  visibility: hidden;
 }
 [dir="rtl"] .hero-step svg {
   transform: scaleX(-1);
@@ -220,8 +229,7 @@
 }
 .hero-first {
   display: grid;
-  place-items: end center;
-  padding-top: 30px;
+  place-items: center;
 }
 .hero-first img {
   width: auto;
@@ -402,6 +410,7 @@
 .board-plate::before {
   content: "";
   position: absolute;
+  z-index: 1;
   inset-inline-start: 34px;
   top: 28px;
   bottom: 28px;
@@ -476,13 +485,6 @@
 }
 
 @media (max-width: 1000px) {
-  .hero-head {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hero-lead {
-    min-height: 0;
-    max-width: 62ch;
-  }
   .private {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -506,7 +508,12 @@
     font-size: clamp(33px, 9.6vw, 46px);
   }
   .hero-lead {
+    margin-top: 14px;
     font-size: 17px;
+  }
+  .hero-own,
+  .hero-own input {
+    width: 100%;
   }
   .hero-line {
     display: contents;
@@ -531,7 +538,6 @@
   }
   .hero-scene {
     order: 2;
-    display: block;
     height: 500px;
     margin-top: 4px;
   }
@@ -565,13 +571,25 @@
   .private::before {
     display: block;
   }
-  .private-picture {
-    order: 2;
-  }
+  /* On a phone the picture stands between the words and the kinds of cover, the result comes last. */
   .private {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    gap: 0;
+  }
+  .private-text {
+    display: contents;
+  }
+  .private-picture {
+    order: 1;
+    align-self: stretch;
+    margin-top: 22px;
+  }
+  .private .choice,
+  .glass {
+    order: 2;
+    margin-top: 20px;
   }
   .fork-map {
     margin-inline: -28px calc(-1 * var(--side));

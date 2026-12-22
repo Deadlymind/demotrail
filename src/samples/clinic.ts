@@ -37,7 +37,7 @@ const spot = (x: number, y: number, label = "", target = ""): Spot => ({ x: rtl(
 const row = (index: number, from = 760) => from + index * 118 + 46;
 
 export function clinicTrail(): Trail {
-  const stop = (id: keyof typeof draw, title: string, note: string, spots: Spot[], talk = "") => ({ id, src: draw[id](), title, note, talk, spots, covers: [] });
+  const stop = (id: keyof typeof draw, title: string, note: string, spots: Spot[], talk = "") => ({ id, src: draw[id](), title, note, talk, zoom: null, spots, covers: [] });
   return {
     ...fresh,
     title: t("The plant clinic"),

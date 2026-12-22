@@ -104,25 +104,50 @@ export function planMap(chart: Chart, sizes: MapSizes, flip = false): MapPlan {
   };
 
   const mirror = (x: number) => (flip ? width - x : x);
-  const lines = routes.map(({ track, from, to, y1, y2, y, leaves, joins }) => {
+  const ways = routes.map(({ track, from, to, y1, y2, y, leaves, joins }) => {
     const [x1, x2] = [columnX(from.column), columnX(to.column)];
     const points: Corner[] = [[x1, y1]];
     if (leaves) points.push([turnX(leaves), y1], [turnX(leaves), y]);
     if (joins) points.push([turnX(joins), y], [turnX(joins), y2]);
     points.push([x2, y2]);
-    // The button of a line sits in the middle of the longest stretch that no plate covers.
-    const outside = points.map(([x, py], index): Corner => (index === 0 ? [Math.min(x + plateW / 2, (x + points[1][0]) / 2 + plateW / 4), py] : index === points.length - 1 ? [x - plateW / 2 - 8, py] : [x, py]));
-    let middle: Corner = [0, 0];
-    let longest = -1;
-    for (let index = 1; index < outside.length; index += 1) {
-      const [[ax, ay], [bx, by]] = [outside[index - 1], outside[index]];
-      const length = Math.hypot(bx - ax, by - ay) * (ay === by ? 1.6 : 1);
-      if (length > longest) {
-        longest = length;
-        middle = [(ax + bx) / 2, (ay + by) / 2];
+    return { track, points, x2, y2 };
+  });
+
+  // Every line has a knob to take hold of. It sits where no plate and no other
+  // knob is in the way, as close to the middle of the line as that allows.
+  const plates = chart.places.map((place) => ({ x: columnX(place.column), y: laneY[place.lane] }));
+  const isFree = (x: number, y: number) => plates.every((plate) => Math.abs(plate.x - x) > plateW / 2 + 14 || y < plate.y - sizes.plateH / 2 - 12 || y > plate.y + sizes.plateH / 2 + 46);
+  const options = ways.map(({ points }) => {
+    const list: { x: number; y: number }[] = [];
+    for (let index = 1; index < points.length; index += 1) {
+      const [[ax, ay], [bx, by]] = [points[index - 1], points[index]];
+      const steps = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 6));
+      for (let step = 0; step <= steps; step += 1) {
+        const [x, py] = [ax + ((bx - ax) * step) / steps, ay + ((by - ay) * step) / steps];
+        if (isFree(x, py)) list.push({ x, y: py });
       }
     }
-    return { track, path: bend(points.map(([x, py]): Corner => [mirror(x), py]), sizes.round), middle: { x: mirror(middle[0]), y: middle[1] }, arrow: { x: mirror(x2 - plateW / 2 - 3), y: y2 } };
+    return list;
+  });
+  const knobs = new Map<number, { x: number; y: number }>();
+  for (const index of ways.map((_, one) => one).sort((one, other) => options[one].length - options[other].length)) {
+    const list = options[index];
+    const [first] = ways[index].points;
+    let best = { x: first[0] + plateW / 2 + 20, y: first[1] };
+    let most = Number.NEGATIVE_INFINITY;
+    list.forEach((point, at) => {
+      const room = Math.min(50, ...[...knobs.values()].map((knob) => Math.hypot(knob.x - point.x, knob.y - point.y)));
+      const score = room * 10 - Math.abs(at - (list.length - 1) / 2);
+      if (score <= most) return;
+      most = score;
+      best = point;
+    });
+    knobs.set(index, best);
+  }
+
+  const lines = ways.map(({ track, points, x2, y2 }, index) => {
+    const middle = knobs.get(index) ?? { x: 0, y: 0 };
+    return { track, path: bend(points.map(([x, y]): Corner => [mirror(x), y]), sizes.round), middle: { x: mirror(middle.x), y: middle.y }, arrow: { x: mirror(x2 - plateW / 2 - 3), y: y2 } };
   });
   return { width, height, stops: chart.places.map(({ at, column: c, lane }) => ({ at, x: mirror(columnX(c)), y: laneY[lane] })), lines };
 }

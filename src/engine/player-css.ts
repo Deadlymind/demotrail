@@ -1,8 +1,7 @@
 // How the player looks. The same rules style the tours on this site and go
 // into every exported file, so everything is named and kept to `.dt`.
 export const playerCss = `
-.dt{--dt-rail:var(--dt-sign);position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;min-height:0;overflow:hidden;color:var(--dt-ink);background:var(--dt-paper);font-family:var(--dt-font,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif);font-size:16px;line-height:1.4;text-align:start}
-.dt[data-ground=sign],.dt[data-ground=dark]{--dt-rail:#fff}
+.dt{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;min-height:0;overflow:hidden;color:var(--dt-ink);background:var(--dt-paper);font-family:var(--dt-font,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif);font-size:16px;line-height:1.4;text-align:start}
 .dt *,.dt *::before,.dt *::after{box-sizing:border-box}
 .dt [hidden]{display:none!important}
 .dt p,.dt ol{margin:0;padding:0;list-style:none}

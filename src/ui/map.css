@@ -147,6 +147,7 @@ button.map-stop:focus-visible .map-plate {
 /* The knob of a line. It shows up where the pointer or the keyboard is. */
 .map-knob {
   position: absolute;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 44px;

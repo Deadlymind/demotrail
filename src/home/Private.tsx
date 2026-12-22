@@ -8,7 +8,9 @@ import { CoverBox } from "@/ui/CoverBox";
 import { useLocale } from "@/use-locale";
 
 /** Where the phone number stands in the picture, in percent. */
-const number = { x: 56.6, y: 61.4, w: 27, h: 4.2 };
+const number = { x: 57, y: 61.8, w: 17.5, h: 3 };
+/** The cover waits right beside the number, just large enough for it. */
+const resting = { x: 75.8, y: 60.5, w: 18.6, h: 5.4 };
 /** The part that the magnifying glass shows. */
 const lens = { x: 53.3, y: 55, w: 41.7, h: 19 };
 
@@ -18,7 +20,7 @@ export function Private() {
   const turn = <T extends { x: number; w: number }>(place: T): T => (flip ? { ...place, x: 100 - place.x - place.w } : place);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the words in the picture change with the language
   const src = useMemo(() => thirstyPictures.sitter(), [lang]);
-  const [cover, setCover] = useState<Cover>({ x: 62, y: 76, w: 28, h: 7, kind: "solid" });
+  const [cover, setCover] = useState<Cover>(() => ({ ...resting, kind: "solid" }));
   const [file, setFile] = useState("");
 
   // The glass shows the picture as it is written into a file, not a drawing of it.

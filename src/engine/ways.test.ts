@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { clinicTrail } from "@/samples/clinic";
+import { thirstyTrail } from "@/samples/thirsty";
+import { bend, planMap } from "./map";
+import { ahead, chart, goal, lead, makeWays, survey } from "./ways";
+
+/** Stops with the ids 1, 2, 3 …, each with the targets of its markers. */
+const tour = (...list: string[][]) => list.map((targets, at) => ({ id: String(at + 1), spots: targets.map((target) => ({ target })) }));
+
+describe("ways", () => {
+  it("lead to the next stop, back to the start, to a stop by name, to the end or out of the tour", () => {
+    const stops = tour([""], ["1"], [""]);
+    expect([goal(stops, 0, ""), goal(stops, 2, ""), goal(stops, 0, "3"), goal(stops, 0, "#end"), goal(stops, 0, "https://example.com")]).toEqual([1, 0, 2, -1, -2]);
+  });
+  it("take the first marker as the main way, but no web address and no marker to itself", () => {
+    expect(lead(tour(["https://example.com", "1", "3"], [], []), 0)).toBe(2);
+    expect(lead(tour([], [], []), 1)).toBe(2);
+    expect(lead(tour([], [], ["1"]), 2)).toBe(-1);
+  });
+  it("never run in circles", () => {
+    expect(ahead(tour(["2"], ["3"], ["2"]), 0)).toEqual([0, 1, 2]);
+  });
+  it("work as a piece of text, the way an exported tour carries them", () => {
+    const copy = new Function(`return (${makeWays})()`)() as ReturnType<typeof makeWays>;
+    expect(copy.ahead(tour(["3"], [], []), 0)).toEqual([0, 2]);
+  });
+});
+
+describe("survey", () => {
+  it("finds nothing wrong with the samples", () => {
+    for (const trail of [thirstyTrail(), clinicTrail()]) expect(survey(trail.screens).findings).toEqual([]);
+  });
+  it("counts the ways and the longest of them", () => {
+    expect(survey(tour(["2", "3"], ["4"], [""], []))).toMatchObject({ routes: 2, longest: 3, more: false });
+  });
+  it("finds stops nobody gets to", () => {
+    const { reached, findings } = survey(tour(["3"], ["3"], []));
+    expect(reached).toEqual([true, false, true]);
+    expect(findings).toEqual([{ kind: "lost", at: 1 }]);
+  });
+  it("finds circles without a way out", () => {
+    const { findings, routes } = survey(tour(["2"], ["3"], ["2"]));
+    expect(routes).toBe(0);
+    expect(findings.map((finding) => finding.kind)).toEqual(["circle", "circle", "circle"]);
+  });
+  it("finds a marker to its own stop, and a stop without markers", () => {
+    expect(survey(tour(["1", "2"], [], [])).findings).toEqual([
+      { kind: "bare", at: 1 },
+      { kind: "self", at: 0, pin: 0 },
+    ]);
+  });
+  it("calls a stop without markers a dead end for those who follow markers only", () => {
+    const { findings } = survey(tour([""], [], []), true);
+    expect(findings.filter((finding) => finding.kind !== "circle")).toEqual([
+      { kind: "stuck", at: 1 },
+      { kind: "lost", at: 2 },
+    ]);
+  });
+  it("gives up counting in a tour with endless ways", () => {
+    const all = Array.from({ length: 14 }, (_, at) => String(at + 1));
+    expect(survey(tour(...all.map(() => all))).more).toBe(true);
+  });
+});
+
+describe("the map", () => {
+  const tours = { line: tour([""], [""], [""], []), clinic: clinicTrail().screens, circle: tour(["2"], ["3"], ["1", "2"]), parts: tour([""], [], ["4"], ["2"], ["5"]) };
+  it.each(Object.entries(tours))("gives every stop of the %s a place of its own and leads to the right", (_, stops) => {
+    const { places, tracks } = chart(stops);
+    expect(new Set(places.map(({ column, lane }) => `${column} ${lane}`)).size).toBe(stops.length);
+    for (const track of tracks) if (!track.back) expect(places[track.to].column).toBeGreaterThan(places[track.from].column);
+  });
+  it("draws a tour without forks as one straight line", () => {
+    expect(chart(tours.line)).toMatchObject({ lanes: 1, columns: 4 });
+  });
+  it("keeps the knobs of the lines apart, and inside", () => {
+    const sizes = { column: 192, lane: 156, slim: 46, plateW: 128, plateH: 86, edge: 38, apart: 13, round: 18 };
+    for (const stops of Object.values(tours)) {
+      const plan = planMap(chart(stops), sizes, false);
+      plan.lines.forEach(({ middle }, at) => {
+        expect(middle.x).toBeGreaterThan(0);
+        expect(middle.x).toBeLessThan(plan.width);
+        for (const other of plan.lines.slice(at + 1)) expect(Math.hypot(other.middle.x - middle.x, other.middle.y - middle.y)).toBeGreaterThanOrEqual(43);
+      });
+      const mirrored = planMap(chart(stops), sizes, true);
+      expect(mirrored.stops.map(({ x }) => Math.round(plan.width - x))).toEqual(plan.stops.map(({ x }) => Math.round(x)));
+    }
+  });
+  it("rounds corners without leaving the line", () => {
+    expect(bend([[0, 0], [100, 0], [100, 100]], 10)).toMatch(/^M0 0.*L?100 100$/);
+  });
+});

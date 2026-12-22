@@ -16,7 +16,7 @@ export function widthOf(text: string, size: number, weight = 400): number {
   return size * (full * 1.02 + capitals * 0.7 + (text.length - full - capitals) * (weight > 500 ? 0.56 : 0.515));
 }
 
-const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+const safe = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
 type Setting = { size?: number; weight?: number; fill?: string; anchor?: "start" | "middle" | "end"; most?: number };
 
 /**
@@ -28,7 +28,7 @@ export function line(x: number, y: number, text: string, { size = 20, weight = 4
   const fitted = Math.min(size, (size * most) / widthOf(text, size, weight));
   const flip = rtl();
   const side = flip ? { start: "end", middle: "middle", end: "start" }[anchor] : anchor;
-  return `<text ${flip ? `transform="translate(${round(x)} ${round(y)}) scale(-1 1)"` : `x="${round(x)}" y="${round(y)}"`} font-size="${round(fitted)}" font-weight="${weight}" fill="${fill}" text-anchor="${side}">${escape(text)}</text>`;
+  return `<text ${flip ? `transform="translate(${round(x)} ${round(y)}) scale(-1 1)"` : `x="${round(x)}" y="${round(y)}"`} font-size="${round(fitted)}" font-weight="${weight}" fill="${fill}" text-anchor="${side}">${safe(text)}</text>`;
 }
 
 /** Several lines, broken where they fit. Returns how many there are, too. */

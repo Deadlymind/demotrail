@@ -60,8 +60,8 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
   const way = ahead(show.stops, 0);
   const unit = Math.min(width / (width < height ? 440 : 900), height / 640);
   const family = `"${font}", system-ui, "Noto Sans", sans-serif`;
-  const letters = way.map((at) => `${show.stops[at].title}${show.stops[at].note}${show.stops[at].spots.map((spot) => spot.label).join("")}`).join("") + show.title;
-  await Promise.all([400, 700, 900].map((weight) => document.fonts.load(`${weight} 20px "${font}"`, letters).catch(() => [])));
+  const text = way.map((at) => `${show.stops[at].title}${show.stops[at].note}${show.stops[at].spots.map((spot) => spot.label).join("")}`).join("") + show.title;
+  await Promise.all([400, 700, 900].map((weight) => document.fonts.load(`${weight} 20px "${font}"`, text).catch(() => [])));
   const images = await Promise.all(way.map((at) => loadImage(show.stops[at].src)));
 
   const board = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
@@ -106,7 +106,7 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     const signH = isEmpty ? 0 : pad.top + tall(title) + (title.rows.length && note.rows.length ? type.gap * unit : 0) + tall(note) + (listH ? listH + 4 * unit : 0) + pad.bottom;
     const widest = Math.max(0, ...title.rows.map((row) => row.width), ...note.rows.map((row) => row.width), ...directions.flatMap((row) => row.words.rows.map((one) => one.width + 45 * unit)));
     const signW = isEmpty ? 0 : room === width ? width - 24 * unit : Math.max(150 * unit, Math.min(room, widest + 2 * pad.x));
-    const layout = arrange({ width: room === width ? width - 24 * unit : width, height: stageH, stop, look: show.look, frame: show.frame, zoom: show.zoom, signW, signH, unit });
+    const layout = arrange({ width: room === width ? width - 24 * unit : width, height: stageH, stop, look: show.look, frame: show.frame, zoom: stop.zoom ?? show.zoom, signW, signH, unit });
     if (room === width) {
       // A tall film has the edge of a phone: everything keeps a little distance from it.
       const shift = 12 * unit;
@@ -122,11 +122,13 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
   });
 
   const paper = show.ground === "sign" ? show.sign : show.ground === "dark" ? "#0a1430" : "#eef3fc";
-  const rail = show.ground === "light" ? show.sign : "#ffffff";
+  const rail = show.ground === "light" ? show.sign : ink(paper);
+  // On a ground in the colour of the signs, the signs change places with their letters.
+  const [plate, letters] = show.ground === "sign" ? [ink(show.sign), show.sign] : [show.sign, ink(show.sign)];
   const onPaper = ink(paper);
   const onAccent = ink(show.accent);
   const isCallout = show.look === "callout";
-  const onSign = isCallout ? "#0a1b3d" : ink(show.sign);
+  const onSign = isCallout ? "#0a1b3d" : letters;
 
   const disc = (pen: CanvasRenderingContext2D, x: number, y: number, radius: number, colour: string) => {
     pen.fillStyle = colour;
@@ -205,7 +207,7 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     }
     pen.translate(x, y);
     const { shape, line } = outline(show.look, side, signW, signH, tip, unit);
-    pen.fillStyle = isCallout ? "#ffffff" : show.sign;
+    pen.fillStyle = isCallout ? "#ffffff" : plate;
     if (isCallout) {
       pen.shadowColor = "#0a1b3d59";
       pen.shadowBlur = 16 * unit;

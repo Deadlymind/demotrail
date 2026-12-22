@@ -13,6 +13,8 @@ export type Stop = {
   h: number;
   title: string;
   note: string;
+  /** Closer or further away than the rest of the tour. */
+  zoom?: number;
   spots: { x: number; y: number; label: string; target: string }[];
 };
 /** A tour that is ready to be shown: covers are burnt in, notes for the presenter are gone. */
@@ -69,10 +71,10 @@ export type Player = {
   back: () => void;
   play: (on: boolean) => void;
   state: () => PlayerState;
-  /** Shows a changed tour without leaving the stop. */
-  update: (show: Show) => void;
-  /** The place on the picture under a point of the window, in percent. */
-  locate: (x: number, y: number) => Point | null;
+  /** Shows a changed tour at once, at the same stop or at another one. */
+  update: (show: Show, to?: number) => void;
+  /** The place on the picture under a point of the window, in percent. Null outside, unless `anywhere` is set. */
+  locate: (x: number, y: number, anywhere?: boolean) => Point | null;
   destroy: () => void;
 };
 
@@ -203,7 +205,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       sign.style.maxWidth = `${most}px`;
       sign.style.width = most === width ? `${width}px` : "";
       const isEmpty = sign.hasAttribute("data-empty");
-      const plan = stage.arrange({ width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.zoom, signW: isEmpty ? 0 : sign.offsetWidth, signH: isEmpty ? 0 : sign.offsetHeight, whole });
+      const plan = stage.arrange({ width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: isEmpty ? 0 : sign.offsetWidth, signH: isEmpty ? 0 : sign.offsetHeight, whole });
       const { left, top, w, h, bar: high, edge } = plan;
       reach.hidden = !plan.cropped;
       reach.style.top = `${top + h - 52}px`;
@@ -381,7 +383,9 @@ export function makePlayer(stage: Stage, ways: Ways) {
       root.dir = show.right ? "rtl" : "ltr";
       root.lang = show.lang;
       const paper = { light: "#eef3fc", sign: show.sign, dark: "#0a1430" }[show.ground] ?? "#eef3fc";
-      const colours: Record<string, string> = { accent: show.accent, "on-accent": stage.ink(show.accent), sign: show.sign, "on-sign": stage.ink(show.sign), paper, ink: stage.ink(paper) };
+      // On a ground in the colour of the signs, the signs change places with their letters.
+      const [plate, letters] = show.ground === "sign" ? [stage.ink(show.sign), show.sign] : [show.sign, stage.ink(show.sign)];
+      const colours: Record<string, string> = { accent: show.accent, "on-accent": stage.ink(show.accent), sign: plate, "on-sign": letters, paper, ink: stage.ink(paper), rail: show.ground === "light" ? show.sign : stage.ink(paper) };
       for (const [name, colour] of Object.entries(colours)) root.style.setProperty(`--dt-${name}`, colour);
 
       if (picture.src !== stop.src) {
@@ -396,7 +400,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       heading.hidden = !stop.title;
       note.textContent = stop.note;
       note.hidden = !stop.note;
-      const held = marks.contains(doc.activeElement) || list.contains(doc.activeElement);
+      const held = [marks, list].map((box) => [...box.children].indexOf(doc.activeElement as Element)).find((index) => index >= 0) ?? -1;
       directions(stop);
       list.hidden = !list.children.length;
       sign.toggleAttribute("data-empty", !stop.title && !stop.note && !list.children.length);
@@ -444,8 +448,8 @@ export function makePlayer(stage: Stage, ways: Ways) {
       drawPlay();
       if (moving) run();
       else settle();
-      // Whoever follows with the keyboard stays on the marker.
-      if (held) (marks.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true });
+      // Whoever follows with the keyboard stays on the marker, or starts at the first one of the next stop.
+      if (held >= 0) ((moving ? null : marks.children[held]) ?? (marks.firstElementChild as HTMLElement | null) ?? { focus: () => undefined }).focus({ preventScroll: true });
       for (const index of ways.ahead(show.stops, at).slice(1, 3)) new win.Image().src = show.stops[index].src;
       options.onChange?.(state());
     }
@@ -504,11 +508,15 @@ export function makePlayer(stage: Stage, ways: Ways) {
 
     const steer = (event: KeyboardEvent) => {
       const from = event.target as HTMLElement | null;
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || from?.closest?.("input,textarea,select,[contenteditable],dialog,[role=dialog]")) return;
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || from?.closest?.("input,textarea,select,[contenteditable]")) return;
+      // A dialog has the keys to itself, unless the tour is what it shows.
+      const dialog = from?.closest?.("dialog,[role=dialog]");
+      if (dialog && !dialog.contains(root)) return;
       const forward = show.right ? "ArrowLeft" : "ArrowRight";
       const backward = show.right ? "ArrowRight" : "ArrowLeft";
-      if (event.key === forward) next();
-      else if (event.key === backward) back();
+      // Page down and page up are what a clicker for slides sends.
+      if (event.key === forward || event.key === "PageDown") next();
+      else if (event.key === backward || event.key === "PageUp") back();
       else if (event.key === "Home") go(0, true);
       else return;
       event.preventDefault();
@@ -540,19 +548,19 @@ export function makePlayer(stage: Stage, ways: Ways) {
       back,
       play,
       state,
-      update(changed) {
+      update(changed, to = at) {
         show = changed;
-        at = stage.clamp(at, 0, show.stops.length - 1);
+        at = stage.clamp(to, 0, show.stops.length - 1);
         route = route.filter((index) => index < show.stops.length);
         if (route[route.length - 1] !== at) route = [at];
         render(false);
       },
-      locate(x, y) {
+      locate(x, y, anywhere = false) {
         if (!layout || !view) return null;
         const box = glass.getBoundingClientRect();
         const stop = show.stops[at];
         const place = { x: ((x - box.left - view.x) / (stop.w * view.scale)) * 100, y: ((y - box.top - view.y) / (stop.h * view.scale)) * 100 };
-        return x < box.left || x > box.right || y < box.top || y > box.bottom ? null : place;
+        return !anywhere && (x < box.left || x > box.right || y < box.top || y > box.bottom) ? null : place;
       },
       destroy() {
         off.abort();

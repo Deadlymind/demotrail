@@ -6,7 +6,7 @@ import { makeWays } from "./ways";
 // The one file a tour travels in. It carries its pictures, its letters and the
 // player, and a rule that forbids it to load anything else.
 
-const escape = (text: string) => text.replace(/[&<>"']/g, (sign) => `&#${sign.charCodeAt(0)};`);
+const safe = (text: string) => text.replace(/[&<>"']/g, (sign) => `&#${sign.charCodeAt(0)};`);
 /** JSON that can stand inside a script. */
 const inScript = (value: unknown) => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (sign) => `\\u${sign.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
@@ -23,12 +23,12 @@ export function pageOf(show: Show, words: PlayerWords & { needsScript: string },
   const font = fontFaces ? `--dt-font:"Tour",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;` : "";
   const paper = show.ground === "sign" ? show.sign : show.ground === "dark" ? "#0a1430" : "#eef3fc";
   return `<!doctype html>
-<html lang="${escape(show.lang)}"${show.right ? ' dir="rtl"' : ""}>
+<html lang="${safe(show.lang)}"${show.right ? ' dir="rtl"' : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${contentRule}">
-<title>${escape(show.title)}</title>
+<title>${safe(show.title)}</title>
 <style>${fontFaces}
 html,body{height:100%;margin:0;background:${paper}}
 body{${font}display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh;font-family:var(--dt-font,system-ui,sans-serif)}
@@ -38,8 +38,8 @@ h1{margin:0;padding:18px 22px 0;font-size:20px;font-weight:900;line-height:1.2;c
 ${playerCss.trim()}</style>
 </head>
 <body style="--h:${show.ground === "light" ? "#0a1b3d" : "#ffffff"}">
-<h1>${escape(show.title)}</h1>
-<main id="tour"><noscript>${escape(needsScript)}</noscript></main>
+<h1>${safe(show.title)}</h1>
+<main id="tour"><noscript>${safe(needsScript)}</noscript></main>
 <script>${playerScript(show, rest)}</script>
 </body>
 </html>

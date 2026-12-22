@@ -13,7 +13,7 @@ export function Plate({ children, className = "", deep = 40 }: { children: React
     watch.observe(box.current);
     return () => watch.disconnect();
   }, []);
-  const drawn = size ? outline("signpost", rtl() ? "right" : "left", size.w, size.h, size.h / 2, 1.3, deep) : null;
+  const drawn = size ? outline("signpost", rtl() ? "right" : "left", size.w, size.h, size.h / 2, 1.3, Math.min(deep, size.w * 0.055)) : null;
   return (
     <div ref={box} className={`pointed ${className}`} data-drawn={drawn ? "" : undefined}>
       {drawn ? (

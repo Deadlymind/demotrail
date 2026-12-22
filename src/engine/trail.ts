@@ -46,6 +46,8 @@ export type Screen = {
   note: string;
   /** Notes for the person who presents. They never leave the editor. */
   talk: string;
+  /** How close the picture comes at this stop, or null for the same as everywhere. */
+  zoom: number | null;
   spots: Spot[];
   covers: Cover[];
 };
@@ -90,7 +92,7 @@ export const fresh = {
   sign: "#0b4fc4",
   delay: 4,
   zoom: 1.25,
-  dim: 0.45,
+  dim: 0.3,
   pointer: true,
   line: true,
   letters: true,
@@ -100,6 +102,14 @@ export const fresh = {
 const before = { look: "bubble", ground: "light", sign: "#161720", delay: 4, zoom: 1, dim: 0, pointer: false, line: true, letters: false } as const;
 
 export const isAddress = (target: string): boolean => /^(https?:\/\/|mailto:|tel:)\S+$/i.test(target);
+
+/** "example.com" becomes an address, "nora@example.com" a mail. Empty when it is neither. */
+export function toAddress(text: string): string {
+  const typed = text.trim();
+  if (isAddress(typed)) return typed;
+  if (/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(typed)) return `mailto:${typed}`;
+  return /^[^\s/@:]+\.[^\s/@:.]{2,}(:\d+)?([/?#]\S*)?$/.test(typed) ? `https://${typed}` : "";
+}
 
 export const clamp = (value: number, least: number, most: number): number => Math.min(most, Math.max(least, value));
 const tenth = (value: number): number => Math.round(value * 10) / 10;
@@ -121,7 +131,7 @@ export function newId(): string {
   return crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint32Array(4))].map((part) => part.toString(36)).join("-");
 }
 
-export const newScreen = (src: string, title: string, id = newId()): Screen => ({ id, src, title: cut(title, limits.title), note: "", talk: "", spots: [], covers: [] });
+export const newScreen = (src: string, title: string, id = newId()): Screen => ({ id, src, title: cut(title, limits.title), note: "", talk: "", zoom: null, spots: [], covers: [] });
 
 export function checkSize(screens: readonly Screen[]): void {
   if (screens.length > limits.screens) throw new TrailError("Add up to 50 screens per tour.");
@@ -176,7 +186,7 @@ export function validate(value: unknown): Trail {
       if (!isObject(cover) || !isBetween(cover.x, 0, 100) || !isBetween(cover.y, 0, 100) || !isBetween(cover.w, 0, 100) || !isBetween(cover.h, 0, 100) || !isOneOf(coverKinds)(cover.kind)) throw broken();
       return fitCover({ x: cover.x, y: cover.y, w: cover.w, h: cover.h, kind: cover.kind });
     });
-    return { id: screen.id, src: screen.src, title: screen.title, note: screen.note, talk: take(screen.talk, (text): text is string => isText(text, limits.talk), ""), spots, covers };
+    return { id: screen.id, src: screen.src, title: screen.title, note: screen.note, talk: take(screen.talk, (text): text is string => isText(text, limits.talk), ""), zoom: take(screen.zoom, (zoom): zoom is number | null => zoom === null || isBetween(zoom, 1, 2.5), null), spots, covers };
   });
   checkSize(screens);
 
@@ -219,6 +229,12 @@ export const setSpot = (trail: Trail, at: number, pin: number, change: Partial<S
 export function addSpot(trail: Trail, at: number, spot: Spot): Trail {
   if (trail.screens[at].spots.length >= limits.spots) throw new TrailError("Each stop can have up to 30 markers.");
   return setScreen(trail, at, { spots: [...trail.screens[at].spots, { ...spot, ...onPicture(spot.x, spot.y) }] });
+}
+
+/** A place on the picture where no other marker is. */
+export function freePlace(spots: readonly { x: number; y: number }[]): { x: number; y: number } {
+  const places = [50, 30, 70, 10, 90].flatMap((x) => [50, 30, 70, 14, 86].map((y) => ({ x, y })));
+  return places.find(({ x, y }) => spots.every((spot) => Math.hypot(spot.x - x, spot.y - y) > 12)) ?? { x: 50, y: 50 };
 }
 
 export const removeSpot = (trail: Trail, at: number, pin: number): Trail => setScreen(trail, at, { spots: trail.screens[at].spots.filter((_, index) => index !== pin) });

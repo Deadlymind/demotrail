@@ -11,7 +11,7 @@ const label = { size: 19, anchor: "middle", weight: 700 } as const;
 function shell(active: number, content: string, ground: string = green.paper): string {
   const pages = [t("Today"), t("Plants"), t("Holidays")];
   const logo = at(62, 45, 0.62, `<path d="M0 26C-26 14-28-16-2-30C22-14 24 14 0 26Z" fill="${green.leaf}"/><path d="M0 26V-10" stroke="${green.paper}" stroke-width="4" stroke-linecap="round"/>`);
-  const menu = pages.map((page, index) => (index === active ? box(690 + index * 150, 22, 136, 46, 23, green.wash) : "") + line(758 + index * 150, 52, page, { size: 20, weight: index === active ? 700 : 400, anchor: "middle", most: 116 })).join("");
+  const menu = pages.map((page, index) => (index === active ? box(818 + index * 122, 22, 118, 46, 23, green.wash) : "") + line(877 + index * 122, 52, page, { size: 20, weight: index === active ? 700 : 400, anchor: "middle", most: 98 })).join("");
   return picture(W, H, ground, `${box(0, 0, W, 90, 0, "#ffffff")}${logo}${line(90, 54, "Thirsty", { size: 28, weight: 700 })}${menu}${content}`);
 }
 
@@ -30,7 +30,7 @@ function today(): string {
   const sun = `<path d="M470 600L560 170H1000L1200 600Z" fill="#fff" opacity=".34"/>`;
   const row = plants.map((plant) => (plant.art ? at(plant.x, 600, 1.12, plant.art) : "") + tag(plant.x, 648, plant.name)).join("");
   const hero = `${dot(595, 470, 158, "#ffffff")}${at(595, 600, 1.3, basil("coral", 1))}${dot(716, 356, 46, "#3aa0dc")}${drop(716, 354, 33, "#ffffff")}`;
-  return shell(0, `${wall}${sun}${line(56, 176, t("Good morning"), { size: 54, weight: 700, most: 780 })}${line(58, 222, t("Basil could use a drink."), { size: 25, most: 780 })}${shelf(600)}${hero}${row}`);
+  return shell(0, `${wall}${sun}${line(600, 186, t("Good morning"), { size: 58, weight: 700, anchor: "middle", most: 600 })}${line(600, 236, t("Basil could use a drink."), { size: 26, anchor: "middle", most: 600 })}${shelf(600)}${hero}${row}`);
 }
 
 /** Water in the soil, from 0 to 1. */
@@ -59,21 +59,21 @@ function sitter(): string {
   for (let index = 0; index < 31; index += 1) {
     const [column, row] = [(index + 2) % 7, Math.floor((index + 2) / 7)];
     const away = index >= 12 && index <= 23;
-    const [x, y] = [110 + column * 72, 316 + row * 74];
-    if (away) days += box(x - 36, y - 29, 72, 58, index === 12 || index === 23 ? 29 : 0, "#fbd9cd") + (index === 12 ? box(x, y - 29, 36, 58, 0, "#fbd9cd") : index === 23 ? box(x - 36, y - 29, 36, 58, 0, "#fbd9cd") : "");
+    const [x, y] = [110 + column * 70, 330 + row * 72];
+    if (away) days += box(x - 35, y - 29, 70, 58, index === 12 || index === 23 ? 29 : 0, "#fbd9cd") + (index === 12 ? box(x, y - 29, 35, 58, 0, "#fbd9cd") : index === 23 ? box(x - 35, y - 29, 35, 58, 0, "#fbd9cd") : "");
     days += line(x, y + 8, String(index + 1), { size: 23, weight: away ? 700 : 400, fill: away ? "#a53a20" : green.night, anchor: "middle" });
   }
   const nora = `${dot(742, 236, 62, pots.lilac)}<path d="M700 262C690 190 794 190 784 262C790 292 694 292 700 262Z" fill="#5a3325"/>${dot(742, 238, 32, "#f3c6a5")}<path d="M688 296C692 262 792 262 796 296A62 62 0 0 1 688 296Z" fill="${green.deep}"/><path d="M712 232C716 204 768 204 772 232C760 222 730 220 712 232Z" fill="#5a3325"/>${dot(731, 240, 3.5, "#3b2018")}${dot(753, 240, 3.5, "#3b2018")}${stroke("M732 252Q742 260 752 252", "#3b2018", 3)}`;
   return shell(
     2,
-    `${line(70, 190, t("You are away for 12 days"), { size: 40, weight: 700, most: 540 })}${days}${box(640, 130, 500, 560, 22, "#ffffff", `stroke="#cfe0c6" stroke-width="2"`)}${nora}${line(830, 230, "Nora", { size: 44, weight: 700 })}${line(830, 266, t("Plant sitter"), { size: 22, most: 280 })}${lines(684, 358, t("She waters all five on Mondays and Thursdays."), 420, { size: 23 })}${line(684, 446, t("Phone"), { size: 19, most: 400 })}${line(684, 484, phone, { size: 32, weight: 700 })}${line(684, 540, t("Key: under the third pot"), { size: 23, most: 420 })}${button(684, 588, 412, 78, t("Send her the plan"))}`,
+    `${lines(82, 190, t("You are away for 12 days"), 300, { size: 40, weight: 700, leading: 1.12 })}${days}${box(640, 130, 500, 560, 22, "#ffffff", `stroke="#cfe0c6" stroke-width="2"`)}${nora}${line(830, 230, "Nora", { size: 44, weight: 700 })}${line(830, 266, t("Plant sitter"), { size: 22, most: 280 })}${lines(684, 358, t("She waters all five on Mondays and Thursdays."), 420, { size: 23 })}${line(684, 446, t("Phone"), { size: 19, most: 400 })}${line(684, 484, phone, { size: 26, weight: 700 })}${line(684, 540, t("Key: under the third pot"), { size: 23, most: 420 })}${button(684, 588, 412, 78, t("Send her the plan"))}`,
   );
 }
 
 function holiday(): string {
   const view = `${box(150, 150, 900, 430, 10, "#bfe3f5")}${dot(840, 270, 62, "#ffd873")}<path d="M150 400C300 372 420 420 600 396S900 372 1050 404V580H150Z" fill="#5fb4df"/><path d="M150 470C340 440 520 500 720 466S960 450 1050 470V580H150Z" fill="#f3dcae"/>${stroke("M300 424q14-12 28 0t28 0M690 430q14-12 28 0t28 0", "#ffffff", 4, 'opacity=".8"')}<path d="M420 376L470 290V376ZM476 376V270L540 376Z" fill="#ffffff"/><path d="M404 384H556L532 408H430Z" fill="${pots.coral}"/>${box(593, 150, 14, 430, 0, "#ffffff")}${box(140, 140, 920, 16, 4, "#ffffff")}${box(140, 140, 16, 450, 4, "#ffffff")}${box(1044, 140, 16, 450, 4, "#ffffff")}`;
   const plants = at(250, 600, 0.92, aloe()) + at(430, 600, 0.9, basil("coral", 0)) + at(790, 600, 0.95, rosemary()) + at(960, 600, 0.95, ivy()) + at(618, 600, 1.05, wateringCan());
-  return shell(2, `${box(0, 90, W, 660, 0, "#fdf3e4")}${view}${shelf(600)}${plants}${line(600, 698, t("Enjoy your holiday. Nora has the watering can."), { size: 30, weight: 700, anchor: "middle", most: 1100 })}`);
+  return shell(2, `${box(0, 90, W, 660, 0, "#fdf3e4")}${view}${shelf(600)}${plants}${line(600, 676, t("Enjoy your holiday."), { size: 32, weight: 700, anchor: "middle", most: 600 })}${line(600, 718, t("Nora has the watering can."), { size: 25, anchor: "middle", most: 600 })}`);
 }
 
 export const thirstyCount = 5;
@@ -85,15 +85,15 @@ const cover = (x: number, y: number, w: number, h: number) => ({ ...mirrored({ x
 const spot = (x: number, y: number, label = "", target = "") => ({ ...mirrored({ x: (x / W) * 100, y: (y / H) * 100 }), label, target });
 
 export function thirstyTrail(): Trail {
-  const stop = (id: string, src: string, title: string, note: string, spots: Trail["screens"][0]["spots"], talk = "", covers: Trail["screens"][0]["covers"] = []) => ({ id, src, title, note, talk, spots, covers });
+  const stop = (id: string, src: string, title: string, note: string, spots: Trail["screens"][0]["spots"], talk = "", covers: Trail["screens"][0]["covers"] = [], zoom: number | null = null) => ({ id, src, title, note, talk, zoom, spots, covers });
   return {
     ...fresh,
     title: t("Follow the signs"),
     screens: [
-      stop("today", today(), t("Follow the yellow marker"), t("This is a tour of a made-up plant app. Click the marker and it takes you to the next picture."), [spot(604, 500)], t("Wait until somebody asks why the basil hangs its head.")),
-      stop("thirsty", thirsty(), t("The pointer shows the way"), t("It travels from marker to marker and the picture comes closer, so nobody has to search."), [spot(830, 542)], t("Click it yourself. The change is worth seeing.")),
-      stop("better", better(), t("Say one thing at each stop"), t("Two short sentences are plenty. When the tour plays by itself, longer texts stay longer."), [spot(900, 648)]),
-      stop("sitter", sitter(), t("Cover what is private"), t("Nora's phone number and the hiding place of the key were here. The cover becomes part of the picture, so nobody can take it off."), [spot(890, 627)], t("The key really is under the third pot. Do not say it out loud."), [cover(676, 454, 330, 42), cover(676, 514, 400, 38)]),
+      stop("today", today(), t("Follow the marker"), t("This is a tour of a made-up plant app. Click the marker and it takes you to the next picture."), [spot(604, 500)], t("Wait until somebody asks why the basil hangs its head."), [], 1),
+      stop("thirsty", thirsty(), t("The pointer leads"), t("It travels from marker to marker and the picture comes closer, so nobody has to search."), [spot(830, 542)], t("Click it yourself. The change is worth seeing."), [], 1.5),
+      stop("better", better(), t("One thing at a time"), t("Two short sentences are plenty. When the tour plays by itself, longer texts stay longer."), [spot(900, 648)]),
+      stop("sitter", sitter(), t("Cover what is private"), t("Nora's phone number and the hiding place of the key were here. The cover becomes part of the picture, so nobody can take it off."), [spot(890, 627)], t("The key really is under the third pot. Do not say it out loud."), [cover(676, 456, 236, 38), cover(676, 514, 290, 38)], 1),
       stop("holiday", holiday(), t("That was the whole tour"), t("Five pictures, four markers and a sentence or two at each stop. Yours starts with your screenshots."), []),
     ],
   };

@@ -30,10 +30,10 @@ async function choose(kind: VideoKind, width: number, height: number) {
   return null;
 }
 
-/** The kinds of video this browser can make. */
+/** The kinds of video this browser can make, the one that opens in most places first. */
 export async function videoKinds(width = 1280, height = 720): Promise<VideoKind[]> {
   const list: VideoKind[] = [];
-  for (const kind of ["webm", "mp4"] as const) if (await choose(kind, width, height)) list.push(kind);
+  for (const kind of ["mp4", "webm"] as const) if (await choose(kind, width, height)) list.push(kind);
   return list;
 }
 

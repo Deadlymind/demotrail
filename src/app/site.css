@@ -83,7 +83,7 @@
 .top .ld-lang:hover {
   background: var(--wash);
 }
-.menu-button {
+.top .menu-button {
   display: none;
 }
 .menu {
@@ -216,11 +216,11 @@
   }
   .top nav,
   .top-end .ld-lang,
-  .top-end .round:not(.menu-button) {
+  .top-end > .round:not(.menu-button) {
     display: none;
   }
-  .menu-button {
-    display: grid !important;
+  .top .menu-button {
+    display: grid;
   }
   .home-link {
     margin: 0;

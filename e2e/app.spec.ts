@@ -1,0 +1,415 @@
+// What people do with DemoTrail, from the first look to the finished file.
+import { readFileSync } from "node:fs";
+import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
+import { png } from "./samples";
+import { overflow, settle, shoot, sizes, watch } from "./site";
+
+const markers = ".edit-stage .dt-mark";
+const open = async (page: Page, address = "/editor/") => {
+  await page.goto(address);
+  await expect(page.locator(".edit-stage[data-ready]")).toBeVisible();
+  await settle(page);
+};
+const read = async (download: Download) => readFileSync(await download.path());
+const saved = async (page: Page, act: () => Promise<void>) => {
+  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+  return { name: download.suggestedFilename(), bytes: await read(download) };
+};
+const middle = async (target: Locator) => {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("not on the page");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+/** Red on the left, blue on the right, with a green field in the middle that nobody should see. */
+const secret = (name: string) => png(800, 500, (x, y) => (x > 320 && x < 480 && y > 200 && y < 300 ? [0, 255, 0, 255] : x < 400 ? [220, 30, 30, 255] : [30, 60, 220, 255]), name);
+const exported = async (page: Page) => {
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const button = page.getByRole("button", { name: "Download the file" });
+  await expect(button).toBeEnabled();
+  const file = await saved(page, () => button.click());
+  await page.keyboard.press("Escape");
+  return { ...file, text: file.bytes.toString("utf8") };
+};
+/** Opens an exported tour the way its reader does: as a file, with no site around it. */
+const visit = async (page: Page, text: string) => {
+  const reader = await page.context().newPage();
+  const problems = watch(reader);
+  const asked: string[] = [];
+  reader.on("request", (request) => /^https?:/.test(request.url()) && asked.push(request.url()));
+  await reader.route("https://reader.example/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: text }));
+  await reader.goto("https://reader.example/tour.html");
+  await reader.waitForTimeout(1300);
+  return { reader, problems, asked };
+};
+
+test("a sample is there at once, and what is changed can be undone", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const title = page.getByLabel("Title", { exact: true });
+  await expect(title).toHaveValue("Follow the marker");
+  await title.fill("Water the basil");
+  await expect(page.locator(".edit-stage .dt-title").first()).toHaveText("Water the basil");
+  await expect(page.locator(".strip [aria-current]")).toContainText("Water the basil");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(title).toHaveValue("Follow the marker");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(title).toHaveValue("Water the basil");
+  expect(problems).toEqual([]);
+});
+
+test("markers are put up, moved, led somewhere and removed", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(markers)).toHaveCount(1);
+  const glass = await page.locator(".edit-stage .dt-glass").boundingBox();
+  if (!glass) throw new Error("no picture");
+  // A click puts one up right there.
+  await page.mouse.click(glass.x + glass.width * 0.12, glass.y + glass.height * 0.2);
+  await expect(page.locator(markers)).toHaveCount(2);
+  const second = page.locator(markers).nth(1);
+  const start = await middle(second);
+  expect(start.x).toBeCloseTo(glass.x + glass.width * 0.12, -1);
+  // Dragging moves it as far as the pointer goes, in one step to undo.
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 60, start.y + 40, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await middle(page.locator(markers).nth(1))).x - start.x)).toBe(60);
+  await shoot(page, "app-two-markers");
+  // It leads to a stop of its own, and "Go there" follows it.
+  await page.getByLabel("Leads to").selectOption({ label: "4. Cover what is private" });
+  await page.getByRole("button", { name: "Go there" }).click();
+  await expect(page.locator(".strip [aria-current]")).toContainText("Cover what is private");
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("PageUp");
+  await expect(page.locator(".strip [aria-current]")).toContainText("Follow the marker");
+  // Web addresses are checked before they are taken.
+  await page.getByRole("button", { name: /Marker 2/ }).last().click();
+  await page.getByLabel("Leads to").selectOption("web");
+  await page.getByLabel("Address").fill("not an address");
+  await expect(page.getByText("Type a full address")).toBeVisible();
+  await page.getByLabel("Address").fill("example.com/help");
+  await expect(page.getByText("It opens in a new tab")).toBeVisible();
+  await page.getByLabel("Address").blur();
+  await page.keyboard.press("Delete");
+  await expect(page.locator(markers)).toHaveCount(1);
+});
+
+test("the whole tour travels in one file that needs nothing else", async ({ page }) => {
+  await open(page);
+  const { name, text } = await exported(page);
+  expect(name).toBe("follow-the-signs.html");
+  expect(text).toMatch(/^<!doctype html>/);
+  // The notes for the presenter and the number under the cover stay at home.
+  expect(text).not.toContain("Wait until somebody asks");
+  const { reader, problems, asked } = await visit(page, text);
+  await expect(reader.getByRole("heading", { level: 1 })).toHaveText("Follow the signs");
+  await shoot(reader, "app-exported");
+  await expect(reader.locator(".dt-count")).toHaveText("1 of 5");
+  await reader.locator(".dt-mark").click();
+  await expect(reader.locator(".dt-title").first()).toHaveText("The pointer leads");
+  await reader.keyboard.press("ArrowRight");
+  await expect(reader.locator(".dt-count")).toHaveText("3 of 5");
+  await reader.keyboard.press("ArrowLeft");
+  await expect(reader.locator(".dt-count")).toHaveText("2 of 5");
+  await reader.getByRole("button", { name: "Play by itself" }).click();
+  await expect(reader.locator(".dt-count")).toHaveText("3 of 5", { timeout: 15_000 });
+  await reader.getByRole("button", { name: "Pause" }).click();
+  await reader.setViewportSize(sizes.phone);
+  await reader.waitForTimeout(400);
+  await shoot(reader, "app-exported-phone");
+  expect(asked).toEqual(["https://reader.example/tour.html"]);
+  expect(problems.filter((problem) => !problem.includes("favicon"))).toEqual([]);
+});
+
+test("what is covered is not in the file", async ({ page }) => {
+  await open(page);
+  await page.locator("input[type=file]").setInputFiles([secret("2 second.png"), secret("10 third.png"), secret("1 first.png")]);
+  // The first own pictures take the place of the sample, in the order of their names.
+  await expect(page.locator(".strip li")).toHaveCount(4);
+  await expect(page.locator(".strip-name").first()).toHaveText("first");
+  await expect(page.locator(".strip-name").nth(2)).toHaveText("third");
+  await page.getByText("Covers", { exact: true }).first().click();
+  const picture = page.locator(".cover-picture");
+  const box = await picture.boundingBox();
+  if (!box) throw new Error("no picture");
+  const at = (x: number, y: number) => [box.x + (box.width * x) / 800, box.y + (box.height * y) / 500] as const;
+  await page.mouse.move(...at(300, 180));
+  await page.mouse.down();
+  await page.mouse.move(...at(500, 320), { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator(".cover")).toHaveCount(1);
+  await shoot(page, "app-covers");
+  await page.getByRole("button", { name: "Put it on every stop" }).click();
+  const original = await page.locator(".cover-picture > img").getAttribute("src");
+  const { text } = await exported(page);
+  expect(original?.length).toBeGreaterThan(100);
+  expect(text).not.toContain(original);
+  const { reader } = await visit(page, text);
+  const colours = await reader.evaluate(async () => {
+    const list: string[] = [];
+    const source = document.querySelector("script")?.textContent ?? "";
+    for (const src of new Set(source.match(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g))) {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const board = document.createElement("canvas");
+      board.width = image.naturalWidth;
+      board.height = image.naturalHeight;
+      const pen = board.getContext("2d");
+      pen?.drawImage(image, 0, 0);
+      const data = pen?.getImageData(0, 0, board.width, board.height).data ?? [];
+      let green = 0;
+      for (let index = 0; index < data.length; index += 4) if (data[index + 1] > 150 && data[index] < 100) green += 1;
+      const [r, g, b] = [...(pen?.getImageData(400, 250, 1, 1).data ?? [])];
+      list.push(`${board.width}x${board.height} green ${green} middle ${r < 25 && g < 45 && b < 80 ? "covered" : [r, g, b].join()}`);
+    }
+    return list;
+  });
+  expect(colours.length).toBeGreaterThan(0);
+  for (const colour of colours) expect(colour).toBe("800x500 green 0 middle covered");
+});
+
+test("the map shows forks and puts right what is broken", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Tours" }).click();
+  await page.getByRole("button", { name: /The plant clinic/ }).click();
+  await page.getByText("Map", { exact: true }).click();
+  const map = page.locator(".map-view");
+  await expect(map.locator(".map-stop")).toHaveCount(9);
+  await expect(map).toContainText("ways lead to an end");
+  await shoot(page, "app-map");
+  // Without its marker, a branch is cut off. The map says so and offers the way back.
+  await map.getByRole("button", { name: /Reception/ }).first().click();
+  await page.getByRole("button", { name: /Marker 2/ }).last().click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(map).toContainText("Nobody gets to");
+  await shoot(page, "app-map-broken");
+  const before = await map.locator(".map-report li").count();
+  await map.locator(".map-report li .button").first().click();
+  await expect.poll(() => map.locator(".map-report li").count()).toBeLessThan(before);
+});
+
+test("closing the tab loses nothing, and forgetting is real", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("Title", { exact: true }).fill("Kept for tomorrow");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  await page.reload();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Kept for tomorrow");
+  // The sample opens beside the draft, which waits on the shelf.
+  await open(page, "/editor/?sample");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Follow the marker");
+  await page.getByRole("button", { name: "Tours" }).click();
+  await expect(page.getByText("On this device")).toBeVisible();
+  await shoot(page, "app-tours");
+  await page.locator(".shelf").first().getByRole("button", { name: /Follow the signs/ }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Kept for tomorrow");
+  await page.locator(".safe").click();
+  await page.getByText("Keep my tours on this device").click();
+  await expect(page.locator(".safe")).toContainText("Not saved");
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Follow the marker");
+});
+
+test("a draft of the first version moves over", async ({ page }) => {
+  await page.goto("/privacy/");
+  await page.evaluate(
+    (src) =>
+      new Promise((done, fail) => {
+        const request = indexedDB.open("demotrail", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("projects");
+        request.onerror = fail;
+        request.onsuccess = () => {
+          const work = request.result.transaction("projects", "readwrite");
+          work.objectStore("projects").put({ title: "From long ago", accent: "#7c5cff", frame: "Browser", screens: [{ id: "1", src, title: "Old stop", note: "", spots: [] }] }, "draft");
+          work.oncomplete = () => {
+            request.result.close();
+            done(true);
+          };
+        };
+      }),
+    `data:image/png;base64,${secret("a").buffer.toString("base64")}`,
+  );
+  await open(page);
+  await expect(page.getByLabel("Tour title")).toHaveValue("From long ago");
+  await expect(page.locator(".edit-player")).toHaveAttribute("data-look", "bubble");
+});
+
+test("a project file brings everything back", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("Tour title").fill("Plants & friends");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await page.getByText("Project file").click();
+  const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Save project" }).click());
+  await page.keyboard.press("Escape");
+  expect(name).toMatch(/^plants-friends\.demotrail\.json$/);
+  await page.getByRole("button", { name: "Tours" }).click();
+  await page.getByRole("button", { name: "New tour" }).click();
+  await expect(page.getByRole("heading", { name: "Where does your tour begin?" })).toBeVisible();
+  await shoot(page, "app-empty");
+  await page.locator("input[type=file]").setInputFiles({ name, mimeType: "application/json", buffer: bytes });
+  await expect(page.getByLabel("Tour title")).toHaveValue("Plants & friends");
+  await expect(page.locator(".strip li")).toHaveCount(6);
+  // A broken one says what is wrong and changes nothing.
+  await page.locator("input[type=file]").setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{") });
+  await expect(page.getByText("Could not read this project.")).toBeVisible();
+  await expect(page.locator(".strip li")).toHaveCount(6);
+});
+
+test("the look changes as a theme or piece by piece", async ({ page }) => {
+  await open(page);
+  await page.locator(".tabs").getByText("Look").click();
+  const stage = page.locator(".edit-player");
+  await expect(stage).toHaveAttribute("data-look", "signpost");
+  await page.getByText("Hiking trail").click();
+  await expect.poll(() => stage.evaluate((element) => element.style.getPropertyValue("--dt-sign"))).toBe("#ffd21f");
+  await shoot(page, "app-look");
+  await page.getByText("Subtitles", { exact: true }).click();
+  await expect(stage).toHaveAttribute("data-look", "subtitles");
+  await page.getByLabel("Colour of the markers", { exact: true }).fill("#ff0055");
+  await expect.poll(() => stage.evaluate((element) => element.style.getPropertyValue("--dt-accent"))).toBe("#ff0055");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(stage).toHaveAttribute("data-look", "signpost");
+});
+
+test("the tour becomes a video", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await page.getByText("Video", { exact: true }).click();
+  await expect(page.locator(".reel canvas")).toBeVisible();
+  await expect(page.getByText(/\d seconds/)).toBeVisible();
+  await page.getByText("1280 × 720").click();
+  await page.waitForTimeout(600);
+  await shoot(page, "app-video");
+  await page.getByRole("button", { name: "Make the video" }).click();
+  const video = page.locator(".reel video");
+  await expect(video).toBeVisible({ timeout: 90_000 });
+  const facts = await video.evaluate(async (element: HTMLVideoElement) => {
+    if (element.readyState < 1) await new Promise((done) => element.addEventListener("loadedmetadata", done, { once: true }));
+    return { width: element.videoWidth, height: element.videoHeight, seconds: element.duration };
+  });
+  expect(facts).toMatchObject({ width: 1280, height: 720 });
+  expect(facts.seconds).toBeGreaterThan(20);
+  await video.evaluate((element: HTMLVideoElement) => {
+    element.currentTime = 3;
+    return new Promise((done) => element.addEventListener("seeked", done, { once: true }));
+  });
+  await page.waitForTimeout(300);
+  await shoot(page, "app-video-made");
+  const { name, bytes } = await saved(page, () => page.getByRole("button", { name: /^Download, / }).click());
+  expect(name).toMatch(/^follow-the-signs\.(mp4|webm)$/);
+  if (name.endsWith("mp4")) expect(bytes.subarray(4, 8).toString()).toBe("ftyp");
+  else expect(bytes.subarray(0, 4).toString("hex")).toBe("1a45dfa3");
+  expect(bytes.length).toBeGreaterThan(100_000);
+});
+
+test("the code for a website, and one stop as a picture", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await page.getByText("Your website").click();
+  await expect(page.getByRole("button", { name: "Copy the code" })).toBeDisabled();
+  await page.getByLabel("Address of the HTML file").fill("example.com/tour.html");
+  await shoot(page, "app-embed");
+  await page.getByRole("button", { name: "Copy the code" }).click();
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+  expect(code).toContain('<iframe src="https://example.com/tour.html" title="Follow the signs"');
+  expect(code).toContain("max-width:960px");
+  await page.getByText("Picture", { exact: true }).click();
+  await expect(page.locator(".reel img")).toBeVisible();
+  await page.waitForTimeout(300);
+  await shoot(page, "app-picture");
+  const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Download the picture" }).click());
+  expect(name).toBe("follow-the-signs-1.png");
+  expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+});
+
+test("the notes stay with the presenter", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const theatre = page.getByRole("dialog", { name: "Tour preview" });
+  await expect(theatre).toContainText("Wait until somebody asks why the basil hangs its head.");
+  await page.waitForTimeout(1200);
+  await shoot(page, "app-play");
+  await page.keyboard.press("ArrowRight");
+  await expect(theatre).toContainText("Click it yourself. The change is worth seeing.");
+  const [second] = await Promise.all([page.waitForEvent("popup"), theatre.getByRole("button", { name: "Notes in a second window" }).click()]);
+  await expect(second.locator(".notes")).toContainText("Click it yourself.");
+  await second.keyboard.press("ArrowRight");
+  await expect(second.locator(".notes")).toContainText("One thing at a time");
+  await second.waitForTimeout(300);
+  await shoot(second, "app-notes");
+  await page.keyboard.press("Escape");
+  await expect(theatre).toBeHidden();
+  expect(second.isClosed()).toBe(true);
+});
+
+test("from the home page to the editor with nothing but the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".hero .dt-mark").first()).toBeVisible();
+  await settle(page, 1200);
+  for (let stop = 0; stop < 4; stop += 1) await page.keyboard.press("ArrowRight");
+  const put = page.getByRole("button", { name: "Put it in the middle" });
+  await put.focus();
+  await page.keyboard.press("Enter");
+  const sign = page.getByLabel("What does your sign say?");
+  await sign.focus();
+  await page.keyboard.type("Tea is ready");
+  await expect(page.locator(".hero .dt-title").first()).toHaveText("Tea is ready");
+  await page.waitForTimeout(900);
+  await shoot(page, "app-home-own");
+  await page.getByRole("link", { name: "Keep it and open the editor" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Tea is ready");
+  await expect(page.locator(".strip li")).toHaveCount(6);
+  // The marker from the home page is chosen. The arrow keys move it, Delete takes it away.
+  const marker = page.locator(markers).first();
+  await marker.focus();
+  const before = await middle(marker);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(async () => (await middle(page.locator(markers).first())).x).toBeGreaterThan(before.x + 10);
+  await expect(page.locator(markers).first()).toBeFocused();
+  await page.keyboard.press("Delete");
+  await expect(page.locator(markers)).toHaveCount(0);
+  await page.locator("body").press("n");
+  await expect(page.locator(markers)).toHaveCount(1);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+  test("the same tour is changed, kept and downloaded", async ({ page }) => {
+    const problems = watch(page);
+    await open(page);
+    await shoot(page, "app-phone");
+    const title = page.getByLabel("Title", { exact: true });
+    await title.fill("On the train");
+    await page.getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(title).toHaveValue("Follow the marker");
+    await page.getByRole("button", { name: "Redo" }).tap();
+    await expect(title).toHaveValue("On the train");
+    await expect(page.locator(".safe")).toContainText("Saved");
+    const glass = await page.locator(".edit-stage .dt-glass").boundingBox();
+    if (!glass) throw new Error("no picture");
+    await page.touchscreen.tap(glass.x + 60, glass.y + 60);
+    await expect(page.locator(markers)).toHaveCount(2);
+    await page.getByText("Map", { exact: true }).tap();
+    await expect(page.locator(".map-stop")).toHaveCount(5);
+    await shoot(page, "app-phone-map");
+    await page.locator(".tabs").getByText("Look").tap();
+    await page.waitForTimeout(400);
+    await shoot(page, "app-phone-look");
+    expect(await overflow(page)).toEqual([]);
+    await page.getByRole("button", { name: "Download", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Download the file" })).toBeEnabled();
+    await shoot(page, "app-phone-download");
+    const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download the file" }).tap());
+    expect(bytes.toString("utf8")).toContain("On the train");
+    await page.reload();
+    await expect(title).toHaveValue("On the train");
+    expect(problems).toEqual([]);
+  });
+});
+

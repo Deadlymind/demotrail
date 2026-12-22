@@ -3,6 +3,12 @@
   cursor: move;
   touch-action: none;
 }
+/* A small cover is still easy to take hold of. */
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, (100% - 44px) / 2);
+}
 .cover::after {
   content: "";
   position: absolute;

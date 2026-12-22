@@ -1,4 +1,4 @@
-import type { Show } from "./player";
+import type { Show, Stop } from "./player";
 import { type Cover, limits, newScreen, type Screen, type Trail, TrailError } from "./trail";
 
 // Pictures on their way in and out: reading files, painting covers, measuring.
@@ -152,13 +152,13 @@ export function paintCover(pen: CanvasRenderingContext2D, cover: Cover, w: numbe
   pen.restore();
 }
 
-const burnt = new Map<string, string>();
+const burnt = new Map<string, Map<string, string>>();
 
 /** The picture as others get to see it: covers are part of it, the original is not. */
 export async function burn(src: string, covers: readonly Cover[]): Promise<string> {
   if (!covers.length) return src;
-  const key = JSON.stringify(covers) + src;
-  const known = burnt.get(key);
+  const key = JSON.stringify(covers);
+  const known = burnt.get(src)?.get(key);
   if (known) return known;
   const image = await loadImage(src);
   const [element, pen] = canvas(image.naturalWidth, image.naturalHeight);
@@ -166,19 +166,31 @@ export async function burn(src: string, covers: readonly Cover[]): Promise<strin
   for (const cover of covers) paintCover(pen, cover, element.width, element.height);
   const result = await toDataUrl(element);
   sizes.set(result, { w: element.width, h: element.height });
+  // Dragging a cover makes many of them, and only the last few are asked for again.
   if (burnt.size > 60) burnt.clear();
-  burnt.set(key, result);
+  const versions = burnt.get(src) ?? new Map<string, string>();
+  if (versions.size > 4) versions.clear();
+  burnt.set(src, versions.set(key, result));
   return result;
+}
+
+// A screen never changes in place, so what was made of it stays right.
+const prepared = new WeakMap<Screen, Stop>();
+async function toStop(screen: Screen): Promise<Stop> {
+  const known = prepared.get(screen);
+  if (known) return known;
+  const src = await burn(screen.src, screen.covers);
+  const { w, h } = await sizeOf(src);
+  const stop = { id: screen.id, src, w, h, title: screen.title, note: screen.note, ...(screen.zoom ? { zoom: screen.zoom } : {}), spots: screen.spots.map(({ x, y, label, target }) => ({ x, y, label, target })) };
+  prepared.set(screen, stop);
+  return stop;
 }
 
 /** A tour as it leaves the editor: covered, measured, and without the notes for the presenter. */
 export async function toShow(trail: Trail, lang: string, right: boolean): Promise<Show> {
-  const stops: Show["stops"] = [];
-  for (const screen of trail.screens) {
-    const src = await burn(screen.src, screen.covers);
-    const { w, h } = await sizeOf(src);
-    stops.push({ id: screen.id, src, w, h, title: screen.title, note: screen.note, spots: screen.spots.map(({ x, y, label, target }) => ({ x, y, label, target })) });
-  }
+  const stops: Stop[] = [];
+  // One after the other: fifty screenshots at once are too much for a phone.
+  for (const screen of trail.screens) stops.push(await toStop(screen));
   const { title, look, ground, accent, sign, frame, delay, zoom, dim, pointer, line } = trail;
   return { title, lang, right, look, ground, accent, sign, frame, delay, zoom, dim, pointer, line, stops };
 }

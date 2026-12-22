@@ -3,17 +3,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { onPicture } from "@/engine/trail";
 import { toShow } from "@/engine/pictures";
-import { makePlayer, type Player, type PlayerState, type Show } from "@/engine/player";
+import type { Player, PlayerState, Show } from "@/engine/player";
 import { playerCss } from "@/engine/player-css";
-import { makeStage } from "@/engine/stage";
-import { makeWays } from "@/engine/ways";
+import { player } from "@/engine/run";
 import { rtl, t } from "@/i18n";
 import { isWriting } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { playerWords } from "@/words";
 import { homeTrail, type Own, ownKey, withOwn } from "./tour";
-
-const player = makePlayer(makeStage(), makeWays());
 
 export function Hero({ own, onOwn }: { own: Own | null; onOwn: (own: Own | null) => void }) {
   const lang = useLocale();
@@ -110,12 +107,11 @@ export function Hero({ own, onOwn }: { own: Own | null; onOwn: (own: Own | null)
         <h1 id="hero-title">{t("Turn screenshots into a tour people can follow")}</h1>
         <div className="hero-lead" aria-live="polite">
           {!placing ? (
-            <p>{t("Follow the yellow marker. It leads through a tour made with DemoTrail, and at the last stop you put up a marker of your own.")}</p>
+            <p>{t("Follow the yellow marker through a tour made with DemoTrail. At the last stop you put up a marker of your own.")}</p>
           ) : own ? (
             <label className="hero-own">
               <span>{t("What does your sign say?")}</span>
               <input value={own.text} maxLength={60} placeholder={t("Your sign")} onChange={(event) => onOwn({ ...own, text: event.currentTarget.value })} />
-              <small>{t("Click somewhere else in the picture to move the marker.")}</small>
             </label>
           ) : (
             <div className="hero-own">
@@ -145,9 +141,6 @@ export function Hero({ own, onOwn }: { own: Own | null; onOwn: (own: Own | null)
         </a>
       </div>
       <div className="hero-scene">
-        <button type="button" className="hero-step" aria-label={t("Back")} disabled={at === 0} onClick={() => run.current?.player.back()}>
-          <ChevronLeft size={30} strokeWidth={3} aria-hidden="true" />
-        </button>
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: the button above does the same from the keyboard */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: only the picture inside reacts */}
         <div className="hero-stage" data-placing={placing || undefined} data-preview="" onClickCapture={click} onKeyDownCapture={nudge}>
@@ -159,8 +152,11 @@ export function Hero({ own, onOwn }: { own: Own | null; onOwn: (own: Own | null)
             </div>
           )}
         </div>
-        <button type="button" className="hero-step" aria-label={at === last ? t("Start again") : t("Next")} onClick={() => run.current?.player.next()}>
-          <ChevronRight size={30} strokeWidth={3} aria-hidden="true" />
+        <button type="button" className="hero-step" data-way="back" aria-label={t("Back")} disabled={at === 0} onClick={() => run.current?.player.back()}>
+          <ChevronLeft size={30} strokeWidth={3.4} aria-hidden="true" />
+        </button>
+        <button type="button" className="hero-step" data-way="next" aria-label={at === last ? t("Start again") : t("Next")} onClick={() => run.current?.player.next()}>
+          <ChevronRight size={30} strokeWidth={3.4} aria-hidden="true" />
         </button>
       </div>
     </section>

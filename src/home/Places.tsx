@@ -125,7 +125,7 @@ export function Places({ own }: { own: Own | null }) {
             }
           >
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the code can be scrolled sideways, which needs focus on the keyboard */}
-            <pre tabIndex={0} aria-label={t("Embed code")}>
+            <pre tabIndex={0}>
               <code>{code}</code>
             </pre>
           </Board>

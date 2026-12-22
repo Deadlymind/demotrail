@@ -1377,7 +1377,7 @@ html:has(.export[open]) {
   }
 }
 /* Only the mark has room beside the title. Its word is still read out. */
-@media (max-width: 1180px) {
+@media (max-width: 640px), (min-width: 861px) and (max-width: 1180px) {
   .safe {
     padding-inline: 10px;
   }
@@ -1635,6 +1635,9 @@ html:has(.export[open]) {
   }
 }
 @media (min-width: 641px) and (max-width: 860px) {
+  .tour-name {
+    flex: 0 1 auto;
+  }
   .strip {
     --least: 98px;
   }

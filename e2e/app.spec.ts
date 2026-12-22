@@ -852,6 +852,30 @@ test("in a narrow window the words of a stop are seen once", async ({ page }) =>
   await expect(plate).toHaveCount(0);
 });
 
+test("the sizes between and below the usual ones hold", async ({ page }) => {
+  for (const [name, size] of Object.entries({ small: { width: 360, height: 640 }, between: { width: 1024, height: 768 } })) {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    await expect(page.locator(".hero .dt-mark").first()).toBeVisible();
+    await settle(page, 1200);
+    expect(await overflow(page)).toEqual([]);
+    await shoot(page, `app-${name}-home`);
+    await open(page);
+    await page.getByRole("button", { name: "Tours" }).click();
+    await page.getByRole("button", { name: /The plant clinic/ }).first().click();
+    await expect(page.getByLabel("Tour title")).toHaveValue("The plant clinic");
+    await settle(page, 600);
+    expect(await overflow(page)).toEqual([]);
+    await shoot(page, `app-${name}-editor`);
+    await turn(page, /^Map/);
+    await expect(page.locator(".map-stop")).toHaveCount(9);
+    await shoot(page, `app-${name}-map`);
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await shoot(page, `app-${name}-download`);
+  }
+});
+
 test("a broken picture does not hold up the others", async ({ page }) => {
   await open(page);
   const broken = { name: "2 torn.png", mimeType: "image/png", buffer: Buffer.from("this is no picture") };

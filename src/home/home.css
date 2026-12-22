@@ -157,21 +157,18 @@
 [dir="rtl"] .hero-go {
   padding: 11px 24px 7px 12px;
 }
+/* The tip is one shape from the upper to the lower edge, so it fits a label of any height. */
 .hero-go::after {
   content: "";
   position: absolute;
-  z-index: -1;
-  top: 50%;
-  inset-inline-end: -21px;
-  width: 42.4px;
-  height: 42.4px;
-  margin-top: -21.2px;
-  border-start-end-radius: 7px;
+  inset-block: 0;
+  inset-inline-start: calc(100% - 2px);
+  width: 29px;
   background: inherit;
-  transform: rotate(45deg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 29 60' preserveAspectRatio='none'%3E%3Cpath d='M0 0h1.9l25 25a7.07 7.07 0 0 1 0 10l-25 25H0z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 [dir="rtl"] .hero-go::after {
-  transform: rotate(-45deg);
+  transform: scaleX(-1);
 }
 .hero-go:hover {
   background: #ffd23d;

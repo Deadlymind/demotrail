@@ -21,8 +21,8 @@ export type MapSizes = {
 export type MapPlan = {
   width: number;
   height: number;
-  /** The middle of each stop. */
-  stops: { at: number; x: number; y: number }[];
+  /** The middle of each stop, and its place in the chart. */
+  stops: { at: number; x: number; y: number; column: number; lane: number }[];
   lines: { track: Track; path: string; middle: { x: number; y: number }; arrow: { x: number; y: number } }[];
 };
 
@@ -44,7 +44,8 @@ export function bend(points: readonly Corner[], round: number): string {
     .join("");
 }
 
-export function planMap(chart: Chart, sizes: MapSizes, flip = false): MapPlan {
+/** With `perRow`, a map of more columns goes on in the next row, like a line of text. */
+export function planMap(chart: Chart, sizes: MapSizes, flip = false, perRow = Number.POSITIVE_INFINITY): MapPlan {
   const { column, plateW, edge, apart } = sizes;
   const busy = new Set(chart.places.map((place) => place.lane));
   const laneY: number[] = [];
@@ -54,10 +55,12 @@ export function planMap(chart: Chart, sizes: MapSizes, flip = false): MapPlan {
     laneY.push(height + (busy.has(lane) ? sizes.plateH / 2 : tall / 2));
     height += tall;
   }
-  height += edge;
   const x0 = edge + plateW / 2;
   const columnX = (at: number) => x0 + at * column;
-  const width = columnX(chart.columns - 1) + plateW / 2 + edge;
+  const inRow = Math.max(1, Math.min(perRow, chart.columns));
+  const rows = Math.max(1, Math.ceil(chart.columns / inRow));
+  const width = columnX(inRow - 1) + plateW / 2 + edge;
+  height += edge;
   const placeOf = new Map(chart.places.map((place) => [place.at, place]));
 
   // Lines that turn in the same gap between two columns must not lie on top of
@@ -98,12 +101,29 @@ export function planMap(chart: Chart, sizes: MapSizes, flip = false): MapPlan {
   const turnX = ({ gap, key }: { gap: number; key: string }) => {
     const slot = slotOf.get(gap + key) ?? 0;
     // Outside the first and the last column a line stays close to the plates.
-    if (gap < 0) return columnX(0) - plateW / 2 - 24 - slot * apart;
-    if (gap >= chart.columns - 1) return columnX(gap) + plateW / 2 + 22 + slot * apart;
+    if (gap < 0) return columnX(0) - plateW / 2 - Math.min(24, edge - 8) - slot * apart;
+    if (gap >= chart.columns - 1) return columnX(gap) + plateW / 2 + Math.min(22, edge - 8) + slot * apart;
     return columnX(gap) + column / 2 + (slot - ((slotsIn.get(gap) ?? 1) - 1) / 2) * apart;
   };
 
   const mirror = (x: number) => (flip ? width - x : x);
+  // Everything is laid out as one long row first. This is the row in which a place of it ends up.
+  const rowOf = (x: number) => Math.max(0, Math.min(rows - 1, Math.floor((x - x0 + column / 2) / (inRow * column))));
+  /** Where a row ends, a line runs out of the map and comes in again on the other side. */
+  const cut = (points: readonly Corner[]): { row: number; points: Corner[] }[] => {
+    let piece = { row: rowOf(points[0][0]), points: [] as Corner[] };
+    const pieces = [piece];
+    for (const [x, y] of points) {
+      while (piece.row !== rowOf(x)) {
+        const on = Math.sign(rowOf(x) - piece.row);
+        piece.points.push([on > 0 ? width - 4 : 4, y]);
+        piece = { row: piece.row + on, points: [[on > 0 ? 4 : width - 4, y]] };
+        pieces.push(piece);
+      }
+      piece.points.push([x - piece.row * inRow * column, y]);
+    }
+    return pieces;
+  };
   const ways = routes.map(({ track, from, to, y1, y2, y, leaves, joins }) => {
     const [x1, x2] = [columnX(from.column), columnX(to.column)];
     const points: Corner[] = [[x1, y1]];
@@ -145,9 +165,25 @@ export function planMap(chart: Chart, sizes: MapSizes, flip = false): MapPlan {
     knobs.set(index, best);
   }
 
-  const lines = ways.map(({ track, points, x2, y2 }, index) => {
+  const pieces = ways.map(({ points }) => cut(points));
+  // A row is as high as what stands in it.
+  const down = [0];
+  if (rows > 1) {
+    height = edge;
+    for (let row = 0; row < rows; row += 1) {
+      const lined = pieces.flat().filter((piece) => piece.row === row).flatMap((piece) => piece.points.map(([, y]) => y));
+      const stopped = plates.filter(({ x }) => rowOf(x) === row).map(({ y }) => y - sizes.plateH / 2);
+      const top = Math.min(...stopped, ...lined.map((y) => y - sizes.slim / 2));
+      down[row] = height - top;
+      height += Math.max(...stopped.map((y) => y + sizes.lane), ...lined.map((y) => y + sizes.slim / 2)) - top + (chart.lanes > 1 ? 14 : 0);
+    }
+    height += edge - (chart.lanes > 1 ? 14 : 0);
+  }
+  const fold = (x: number, y: number, row = rowOf(x)) => ({ x: mirror(x - row * inRow * column), y: y + down[row] });
+  const lines = ways.map(({ track, x2, y2 }, index) => {
     const middle = knobs.get(index) ?? { x: 0, y: 0 };
-    return { track, path: bend(points.map(([x, y]): Corner => [mirror(x), y]), sizes.round), middle: { x: mirror(middle.x), y: middle.y }, arrow: { x: mirror(x2 - plateW / 2 - 3), y: y2 } };
+    const path = pieces[index].map(({ row, points }) => bend(points.map(([x, y]): Corner => [mirror(x), y + down[row]]), sizes.round)).join("");
+    return { track, path, middle: fold(middle.x, middle.y), arrow: fold(x2 - plateW / 2 - 3, y2, rowOf(x2)) };
   });
-  return { width, height, stops: chart.places.map(({ at, column: c, lane }) => ({ at, x: mirror(columnX(c)), y: laneY[lane] })), lines };
+  return { width, height, stops: chart.places.map((place) => ({ ...place, ...fold(columnX(place.column), laneY[place.lane]) })), lines };
 }

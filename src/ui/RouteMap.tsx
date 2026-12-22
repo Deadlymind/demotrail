@@ -31,6 +31,8 @@ type Props = {
   note?: (at: number) => ReactNode;
   /** Discs with a number instead of pictures with a name. */
   onlyNumbers?: boolean;
+  /** How many columns stand side by side before the map goes on in the next row. */
+  perRow?: number;
   className?: string;
 };
 
@@ -68,10 +70,10 @@ function Face({ stop, at, high, onlyNumber, children }: { stop: MapStop; at: num
 const layers = { closed: 0, lost: 0, back: 1, open: 1, chosen: 2 };
 
 /** The whole tour as a map: every stop a plate, every marker a line. */
-export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLine, lineLabel, selected, selectedLine, onStop, onConnect, note, onlyNumbers = false, className = "" }: Props) {
+export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLine, lineLabel, selected, selectedLine, onStop, onConnect, note, onlyNumbers = false, perRow, className = "" }: Props) {
   const lang = useLocale();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the language decides on which side the map begins
-  const plan = useMemo(() => planMap(chart(stops), sizes, rtl()), [stops, sizes, lang]);
+  const plan = useMemo(() => planMap(chart(stops), sizes, rtl(), perRow), [stops, sizes, perRow, lang]);
   const field = useRef<HTMLDivElement>(null);
   const [pull, setPull] = useState<{ from: number; x: number; y: number; over: number } | null>(null);
   const { plateW, plateH } = sizes;
@@ -100,15 +102,15 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
   };
   const stopAt = (x: number, y: number, except: number) => plan.stops.find((stop) => stop.at !== except && Math.abs(stop.x - x) < plateW / 2 + 12 && Math.abs(stop.y - y) < plateH / 2 + 22)?.at ?? -1;
 
-  /** Arrow keys go to the nearest stop in that direction. */
+  /** Arrow keys go to the nearest stop in that direction, to the side also into the next row. */
   const walk = (event: KeyboardEvent, at: number) => {
     const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key];
     const here = plan.stops.find((stop) => stop.at === at);
     if (!way || !here) return;
     event.preventDefault();
     const [next] = plan.stops
-      .map((stop) => ({ stop, along: (stop.x - here.x) * way[0] + (stop.y - here.y) * way[1], aside: Math.abs((stop.x - here.x) * way[1]) + Math.abs((stop.y - here.y) * way[0]) }))
-      .filter(({ along }) => along > 1)
+      .map((stop) => (way[0] ? { stop, along: (stop.column - here.column) * way[0] * (rtl() ? -1 : 1), aside: Math.abs(stop.lane - here.lane) } : { stop, along: (stop.y - here.y) * way[1], aside: Math.abs(stop.x - here.x) }))
+      .filter(({ along }) => along > 0)
       .sort((a, b) => a.along + a.aside * 2 - (b.along + b.aside * 2));
     if (!next) return;
     onStop?.(next.stop.at);

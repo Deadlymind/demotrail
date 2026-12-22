@@ -10,7 +10,9 @@ import type { Tour } from "./useTour";
 /** The scales of the map. The largest one that shows everything is taken. */
 const scales: readonly MapSizes[] = [roomy, { column: 164, lane: 134, slim: 40, plateW: 108, plateH: 72, edge: 32, apart: 12, round: 16 }, { column: 140, lane: 112, slim: 34, plateW: 90, plateH: 58, edge: 28, apart: 12, round: 14 }, { column: 124, lane: 94, slim: 30, plateW: 78, plateH: 48, edge: 24, apart: 12, round: 12 }];
 /** Only numbers, for tours that are too long for pictures. */
-const stations: readonly MapSizes[] = [64, 52, 42, 34, 29, 25].map((column) => ({ column, lane: Math.max(44, column), slim: 18, plateW: Math.min(30, column - 4), plateH: Math.min(30, column - 4), edge: 24, apart: 8, round: 9 }));
+const stations: readonly MapSizes[] = [66, 56, 48, 42, 36, 32].map((column) => ({ column, lane: Math.max(35, column - 4), slim: 16, plateW: 30, plateH: 30, edge: 22, apart: 7, round: 9 }));
+/** The button below the map needs this much of its room. */
+const foot = 64;
 
 /** The tour from above: every stop and every road. */
 export function MapView({ tour, found, onOpen }: { tour: Tour; found: Survey; onOpen: () => void }) {
@@ -21,7 +23,7 @@ export function MapView({ tour, found, onOpen }: { tour: Tour; found: Survey; on
   const [whole, setWhole] = useState(false);
   useLayoutEffect(() => {
     if (!room.current) return;
-    const watch = new ResizeObserver(([entry]) => setSpace({ w: entry.contentRect.width, h: entry.contentRect.height }));
+    const watch = new ResizeObserver(([{ target }]) => setSpace({ w: target.clientWidth, h: target.clientHeight }));
     watch.observe(room.current);
     return () => watch.disconnect();
   }, []);
@@ -31,8 +33,10 @@ export function MapView({ tour, found, onOpen }: { tour: Tour; found: Survey; on
       const { width, height } = planMap(drawn, size, false);
       return !space || (width <= space.w && height <= space.h);
     };
+    // In little, the map goes on in the next row where the first one ends.
+    const rows = stations.map((size) => ({ size, perRow: Math.max(2, 1 + Math.floor(((space?.w ?? 900) - 2 * size.edge - size.plateW) / size.column)) }));
     const last = <T,>(list: readonly T[]) => list[list.length - 1];
-    return { sizes: scales.find(hasRoom) ?? last(scales), fits: scales.some(hasRoom), small: stations.find(hasRoom) ?? last(stations) };
+    return { sizes: scales.find(hasRoom) ?? last(scales), fits: scales.some(hasRoom), small: rows.find(({ size, perRow }) => planMap(drawn, size, false, perRow).height <= (space?.h ?? 600) - foot) ?? last(rows) };
   }, [screens, space]);
   const isSmall = whole && !fits;
   const chosen = pin >= 0 ? goal(screens, at, screens[at].spots[pin].target) : -1;
@@ -40,10 +44,11 @@ export function MapView({ tour, found, onOpen }: { tour: Tour; found: Survey; on
   return (
     <div className="map-view">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a double click opens the stop, the button in the panel does the same */}
-      <div ref={room} className="map-room" onDoubleClick={(event) => (event.target as HTMLElement).closest(".map-stop") && onOpen()}>
+      <div ref={room} className="map-room" style={{ paddingBottom: fits ? undefined : foot }} onDoubleClick={(event) => (event.target as HTMLElement).closest(".map-stop") && onOpen()}>
         <RouteMap
           stops={screens}
-          sizes={isSmall ? small : sizes}
+          sizes={isSmall ? small.size : sizes}
+          perRow={isSmall ? small.perRow : undefined}
           onlyNumbers={isSmall}
           label={t("Map of the tour")}
           lost={found.reached.map((one) => !one)}

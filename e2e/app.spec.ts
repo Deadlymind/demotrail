@@ -1012,14 +1012,31 @@ test("a long text, twelve choices and forty stops stay usable", async ({ page })
   await turn(page, /^Map/);
   await settle(page);
   await shoot(page, "app-many-map");
-  // Equal remarks are one, and the whole line fits as a row of numbers.
+  // Equal remarks are one, and in little the whole tour fits, on a phone too.
   await expect(page.locator(".map-report li")).toHaveCount(1);
   await expect(page.locator(".map-report li")).toContainText("39 stops have no marker.");
   await page.getByRole("button", { name: "Fit all" }).click();
   await settle(page);
   await shoot(page, "app-many-map-all");
-  await expect(page.locator('[data-stop="0"]')).toBeInViewport({ ratio: 1 });
-  await expect(page.locator('[data-stop="39"]')).toBeInViewport({ ratio: 1 });
+  const map = page.locator(".map");
+  const isWhole = () => map.evaluate((box) => box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1);
+  await expect(map.locator(".map-stop")).toHaveCount(40);
+  expect(await isWhole()).toBe(true);
+  const last = await map.locator('[data-stop="39"]').boundingBox();
+  const button = await page.getByRole("button", { name: "Fit all" }).boundingBox();
+  expect(last?.height).toBeGreaterThan(23);
+  expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThan(button?.y ?? 0);
+  // The arrow keys go on in the next row.
+  await map.locator('[data-stop="12"]').focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(map.locator('[data-stop="13"]')).toBeFocused();
+  await expect(map.locator('[data-stop="13"]')).toHaveAttribute("aria-pressed", "true");
+  const wide = page.viewportSize() ?? sizes.desktop;
+  await page.setViewportSize(sizes.phone);
+  await settle(page);
+  expect(await isWhole()).toBe(true);
+  await shoot(page, "app-many-map-phone");
+  await page.setViewportSize(wide);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(1300);
   await shoot(page, "app-many-play");

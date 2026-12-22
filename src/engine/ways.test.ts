@@ -115,6 +115,32 @@ describe("the map", () => {
       expect(mirrored.stops.map(({ x }) => Math.round(plan.width - x))).toEqual(plan.stops.map(({ x }) => Math.round(x)));
     }
   });
+  it("goes on in the next row when it is longer than its room", () => {
+    const sizes = { column: 48, lane: 44, slim: 16, plateW: 30, plateH: 30, edge: 22, apart: 7, round: 9 };
+    const many = tour(...Array.from({ length: 40 }, () => []));
+    const forks = tour(...Array.from({ length: 40 }, (_, at) => (at === 11 ? ["", "20"] : at === 30 ? ["", "5"] : [""])));
+    for (const flip of [false, true]) {
+      const { stops, height } = planMap(chart(many), sizes, flip, 13);
+      // Read like a text: row by row, and in every row in the direction of the language.
+      const read = [...stops].sort((one, other) => one.y - other.y || (flip ? other.x - one.x : one.x - other.x)).map(({ at }) => at);
+      expect(read).toEqual(many.map((_, at) => at));
+      expect(new Set(stops.map(({ y }) => y)).size).toBe(4);
+      expect(height).toBe(4 * sizes.lane + 2 * sizes.edge);
+    }
+    for (const stops of [...Object.values(tours), many, forks]) {
+      for (const perRow of [3, 7, 13]) {
+        const plan = planMap(chart(stops), sizes, false, perRow);
+        expect(new Set(plan.stops.map(({ x, y }) => `${x} ${y}`)).size).toBe(stops.length);
+        const corners = plan.lines.flatMap(({ path }) => [...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]));
+        for (const [x, y] of [...corners, ...plan.stops.map(({ x, y }) => [x, y])]) {
+          expect(x).toBeGreaterThanOrEqual(0);
+          expect(x).toBeLessThanOrEqual(plan.width);
+          expect(y).toBeGreaterThanOrEqual(0);
+          expect(y).toBeLessThanOrEqual(plan.height);
+        }
+      }
+    }
+  });
   it("rounds corners without leaving the line", () => {
     expect(bend([[0, 0], [100, 0], [100, 100]], 10)).toMatch(/^M0 0.*L?100 100$/);
   });

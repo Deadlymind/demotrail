@@ -17,7 +17,12 @@ const saved = async (page: Page, act: () => Promise<void>) => {
   return { name: download.suggestedFilename(), bytes: await read(download) };
 };
 const middle = async (target: Locator) => {
-  const box = await target.boundingBox();
+  let box = await target.boundingBox();
+  // An element that is being drawn anew has no place for a moment.
+  for (let tries = 0; !box && tries < 20; tries += 1) {
+    await target.page().waitForTimeout(50);
+    box = await target.boundingBox();
+  }
   if (!box) throw new Error("not on the page");
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };

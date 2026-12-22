@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { knownSize, readPicture, readScreens, titleOf } from "@/engine/pictures";
+import { knownSize, readPicture, readScreens, sizeOf, titleOf } from "@/engine/pictures";
 import { openRoad, repair } from "@/engine/repair";
 import { isLong } from "@/engine/stage";
 import { addCover, addScreens, addSpot, type Cover, type CoverKind, coverAt, coverEverywhere, cut, duplicateScreen, freePlace, fresh, limits, moveScreen, newId, type Part, readProject, removeCover, removeScreen, removeSpot, type Screen, setCover, setScreen, setSpot, type Spot, type Trail, TrailError, validate } from "@/engine/trail";
@@ -20,7 +20,8 @@ const samples: Record<SampleName, () => Trail> = { signs: thirstyTrail, clinic: 
 type Place = { at: number; pin: number; cover: number };
 
 const blank = (): Trail => ({ ...fresh, title: "", screens: [] });
-const setAddress = (address: URL) => window.history.replaceState(window.history.state, "", address);
+/** Pictures are measured before a tour appears: its frame depends on them, and nothing below the first one has to move. */
+const measure = (screens: readonly Screen[]) => Promise.all(screens.map(({ src }) => sizeOf(src).catch(() => undefined)));
 
 /** Tall pictures come from a phone. */
 function frameFor(screens: readonly Screen[]): Trail["frame"] {
@@ -131,36 +132,45 @@ export function useTour() {
     [reset, lang],
   );
 
+  const present = async (next: Trail, ...how: [SampleName | null, Partial<Place>?, string?]) => {
+    await measure(next.screens.slice(0, 1));
+    show(next, ...how);
+  };
+
   // The first tour: whatever brought the visitor here, then the one that was open last, then the sample.
   // biome-ignore lint/correctness/useExhaustiveDependencies: happens once
   useEffect(() => {
     const begin = async () => {
       setKeep(isKeeping());
+      // The address is tidied at once. Others take their own words out of it, and later this would put them back.
       const address = new URL(location.href);
+      const asked = ["new", "sample"].find((name) => address.searchParams.has(name));
+      for (const name of ["new", "sample"]) address.searchParams.delete(name);
+      if (asked) window.history.replaceState(window.history.state, "", address);
       const marker = readOwn();
       const incoming = await takeIncoming();
       const older = await moveLegacy().catch(() => null);
-      const asked = ["new", "sample"].find((name) => address.searchParams.has(name));
-      for (const name of ["new", "sample"]) address.searchParams.delete(name);
-      setAddress(address);
-      if (incoming.length) return show({ ...blank(), title: t("My tour"), frame: frameFor(incoming), screens: incoming }, null);
+      if (incoming.length) {
+        await measure(incoming);
+        return show({ ...blank(), title: t("My tour"), frame: frameFor(incoming), screens: incoming }, null);
+      }
       if (marker) {
         const tour = thirstyTrail();
         const last = tour.screens.length - 1;
-        return show(setScreen(tour, last, { title: marker.text || t("Your sign"), note: "", spots: [{ x: marker.x, y: marker.y, label: "", target: "" }] }), null, { at: last, pin: 0 });
+        return present(setScreen(tour, last, { title: marker.text || t("Your sign"), note: "", spots: [{ x: marker.x, y: marker.y, label: "", target: "" }] }), null, { at: last, pin: 0 });
       }
       if (asked === "new") return show(blank(), null);
-      if (asked) return show(samples.signs(), "signs");
-      if (older) return show(older, null);
+      if (asked) return present(samples.signs(), "signs");
+      if (older) return present(older, null);
       for (const one of toGoOn()) {
         const found = await load(one);
         try {
-          if (found) return show(validate(found), null, {}, one);
+          if (found) return await present(validate(found), null, {}, one);
         } catch (problem) {
           toast.error(explain(problem));
         }
       }
-      show(samples.signs(), "signs");
+      return present(samples.signs(), "signs");
     };
     void begin().catch(() => show(samples.signs(), "signs"));
   }, []);
@@ -397,14 +407,14 @@ export function useTour() {
     async start(name: SampleName | "blank") {
       if (!(await mayGo())) return;
       if (name === "blank") show(blank(), null);
-      else show(samples[name](), name);
+      else await present(samples[name](), name);
     },
     openProject: (file: File) =>
       during(t("Opening the project"), async () => {
         if (file.size > limits.project) throw new TrailError("Choose a project file under 90 MB.");
         const next = readProject(await file.text());
         if (!(await mayGo())) return;
-        show(next, null);
+        await present(next, null);
         toast.success(t("Opened “{title}”.", { title: next.title || file.name }));
       }),
     openKept: (other: string) =>
@@ -413,7 +423,7 @@ export function useTour() {
         const found = await load(other);
         try {
           if (!found) throw new TrailError("This tour is not on the device any more.");
-          show(validate(found), null, {}, other);
+          await present(validate(found), null, {}, other);
         } catch (problem) {
           // Nothing was replaced yet: back to the entry of the tour that was open.
           await load(id);

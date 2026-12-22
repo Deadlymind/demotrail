@@ -282,7 +282,7 @@ test("closing the tab loses nothing, and forgetting is real", async ({ page }) =
   const keeps = page.getByRole("switch", { name: "Keep my tours on this device" });
   await page.locator(".safe").click();
   await keeps.click();
-  await expect(page.getByText("This deletes the 1 tour that is kept on this device, for good.")).toBeVisible();
+  await expect(page.getByText("This deletes 1 tour from this device for good.")).toBeVisible();
   await shoot(page, "app-stop-keeping");
   await page.getByRole("button", { name: "Go on keeping" }).click();
   await expect(keeps).toBeChecked();
@@ -366,8 +366,16 @@ test("a deleted stop comes back, and nothing else is undone instead", async ({ p
   await remove.click();
   await expect(names).toHaveCount(before.length - 1);
   await expect(news).toBeVisible();
+  // The message leaves the line of stops free.
+  const line = await page.locator(".strip").boundingBox();
+  await expect
+    .poll(async () => {
+      const message = await page.locator(".k-toast").boundingBox();
+      return message && message.y + message.height;
+    })
+    .toBeLessThan(line?.y ?? 0);
   await back.click();
-  expect(await names.allTextContents()).toEqual(before);
+  await expect(names).toHaveText(before);
   // After another change the button would take back that one, so the message is gone.
   await remove.click();
   await expect(news).toBeVisible();
@@ -378,7 +386,7 @@ test("a deleted stop comes back, and nothing else is undone instead", async ({ p
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  expect(await names.allTextContents()).toEqual(before);
+  await expect(names).toHaveText(before);
 });
 
 test("colours and numbers are taken as they are typed", async ({ page }) => {
@@ -789,6 +797,34 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+test("phone pictures from the home page come in the frame of a phone", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  const shot = (name: string) => png(390, 844, (_, y) => (y < 60 ? [11, 79, 196, 255] : [230, 236, 248, 255]), name);
+  await page.locator("input[type=file]").setInputFiles([shot("2 done.png"), shot("1 start.png")]);
+  await expect(page.locator(".edit-stage .dt")).toHaveAttribute("data-frame", "Phone");
+  await expect(page.locator(".strip-name").first()).toHaveText("start");
+});
+
+test("in a narrow window the words of a stop are seen once", async ({ page }) => {
+  await page.setViewportSize(sizes.tablet);
+  await open(page);
+  const [plate, sign] = [page.locator(".sign-plate"), page.locator(".edit-stage .dt-sign")];
+  await expect(plate).toBeVisible();
+  await expect(sign).toBeHidden();
+  const note = await page.locator(".strip-note").boundingBox();
+  expect((note?.x ?? 0) + (note?.width ?? 0)).toBeLessThanOrEqual(sizes.tablet.width);
+  // The look is judged on the real sign, and so is everything in a wide window.
+  await turn(page, "Look");
+  await expect(sign).toBeVisible();
+  await expect(plate).toHaveCount(0);
+  await turn(page, /^Stop/);
+  await expect(sign).toBeHidden();
+  await page.setViewportSize(sizes.desktop);
+  await expect(sign).toBeVisible();
+  await expect(plate).toHaveCount(0);
+});
+
 test("a broken picture does not hold up the others", async ({ page }) => {
   await open(page);
   const broken = { name: "2 torn.png", mimeType: "image/png", buffer: Buffer.from("this is no picture") };
@@ -811,7 +847,7 @@ test("a broken picture does not hold up the others", async ({ page }) => {
     [...secret("3 later.png").buffer],
   );
   await page.locator("body").dispatchEvent("drop", { dataTransfer: mixed });
-  await expect(page.locator(".strip-name").nth(2)).toHaveText("later");
+  await expect(page.locator(".strip-name").nth(2)).toHaveText("3 later");
   await expect(page.getByText("Left out notes.txt. Only pictures and project files fit here.")).toBeVisible();
   // Alone it changes nothing.
   await files.setInputFiles([broken]);
@@ -978,7 +1014,7 @@ test("a long text, twelve choices and forty stops stay usable", async ({ page })
   await shoot(page, "app-many-map");
   // Equal remarks are one, and the whole line fits as a row of numbers.
   await expect(page.locator(".map-report li")).toHaveCount(1);
-  await expect(page.locator(".map-report li")).toContainText("40 stops have no marker.");
+  await expect(page.locator(".map-report li")).toContainText("39 stops have no marker.");
   await page.getByRole("button", { name: "Fit all" }).click();
   await settle(page);
   await shoot(page, "app-many-map-all");

@@ -1197,6 +1197,11 @@ html:has(.export[open]) {
   flex: none;
   color: var(--rail);
 }
+/* Three buttons leave no room beside them, so the line below them is there from the beginning. */
+.export-do[data-full] .result {
+  flex-basis: 100%;
+  min-height: 24px;
+}
 .sizes {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -1387,6 +1392,16 @@ html:has(.export[open]) {
   }
 }
 
+/* Messages leave the line of stops free. */
+@media (min-width: 861px) {
+  html:not(:has(dialog[open])):has(.work:not([data-mode="map"], [data-empty])) {
+    --k-toast-bottom: 182px;
+  }
+  html:not(:has(dialog[open])):has(.work:not([data-mode="map"], [data-empty]) .strip-field[data-jumps]) {
+    --k-toast-bottom: 210px;
+  }
+}
+
 /* On a low screen the picture gets the room. */
 @media (max-height: 800px) and (min-width: 861px) {
   .strip {
@@ -1453,7 +1468,6 @@ html:has(.export[open]) {
   .edit-stage:not([data-near]) {
     height: min(52svh, calc((100vw - 16px) * var(--ratio) + 24px));
   }
-  .edit-stage:not([data-near]) .dt[data-narrow] .dt-sign,
   .edit-stage[data-near] .dt[data-narrow] .dt-note {
     display: none;
   }
@@ -1510,6 +1524,13 @@ html:has(.export[open]) {
     --plate: 50px;
     order: 5;
     width: 100%;
+  }
+  /* How high the picture is shows when it is there. Until then nothing stands where it will not stay. */
+  .work[aria-busy] .stage {
+    height: 60svh;
+  }
+  .work[aria-busy] :is(.strip, .panel) {
+    visibility: hidden;
   }
   .panel {
     order: 6;
@@ -1603,5 +1624,23 @@ html:has(.export[open]) {
   }
   .export-do > .button.main {
     flex: 1 1 100%;
+  }
+  /* What came of it stands above the buttons, so they stay where they are. */
+  .result,
+  .export-do[data-full] .result {
+    flex-basis: 100%;
+    min-height: 0;
+    order: -1;
+  }
+  .result:not(:has(span)) {
+    position: absolute;
+  }
+}
+@media (min-width: 641px) and (max-width: 860px) {
+  .strip {
+    --least: 98px;
+  }
+  .strip-field[data-note] {
+    --note: 134px;
   }
 }

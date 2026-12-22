@@ -69,6 +69,8 @@ export type PlayerOptions = {
   still?: boolean;
   /** How far picture and signs stay away from the two ends, in pixels. */
   side?: number;
+  /** False where the words of a stop stand somewhere else. The picture has all the room then. */
+  sign?: boolean;
   onChange?: (state: PlayerState) => void;
 };
 export type Player = {
@@ -222,7 +224,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
 
     /** Measures the sign and puts everything in its place. */
     function arrange(): Layout {
-      const speaks = show.stops.some(({ title, note, spots }) => title || note || spots.length > 1 || spots.some(({ label }) => label));
+      const speaks = options.sign !== false && show.stops.some(({ title, note, spots }) => title || note || spots.length > 1 || spots.some(({ label }) => label));
       const plan = { width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: 0, signH: 0, whole, right: show.right, words: speaks, side: options.side };
       const most = stage.signRoom(plan);
       root.toggleAttribute("data-narrow", most === width);
@@ -451,7 +453,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       const held = [marks, list].map((box) => [...box.children].indexOf(doc.activeElement as Element)).find((index) => index >= 0) ?? -1;
       directions(stop);
       list.hidden = !list.children.length;
-      sign.toggleAttribute("data-empty", !stop.title && !stop.note && !list.children.length);
+      sign.toggleAttribute("data-empty", options.sign === false || (!stop.title && !stop.note && !list.children.length));
       goal.hidden = !ended;
       root.toggleAttribute("data-ended", ended);
 
@@ -574,6 +576,8 @@ export function makePlayer(stage: Stage, ways: Ways) {
     doc.addEventListener("visibilitychange", () => (doc.hidden ? win.clearTimeout(timer) : frame || wait()), listen);
 
     let started = false;
+    // Nothing shows before it has its place.
+    scene.style.visibility = "hidden";
     const size = new win.ResizeObserver(() => {
       const [w, h] = [scene.clientWidth, scene.clientHeight];
       if (!w || !h || (w === width && h === height)) return;
@@ -584,6 +588,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       else {
         // The first look: the pointer comes in and leads to the first marker.
         started = true;
+        scene.style.visibility = "";
         if (options.still) settle();
         else run();
       }

@@ -75,7 +75,7 @@ function Safe({ tour }: { tour: Tour }) {
               <Toggle label={t("Keep my tours on this device")} checked={keeping && !asking} onChange={turn} />
               {asking ? (
                 <div className="ask" role="alert">
-                  <p>{plural(asking, "This deletes the {count} tour that is kept on this device, for good. The tour on the screen stays until you close the tab.", "This deletes the {count} tours that are kept on this device, for good. The tour on the screen stays until you close the tab.")}</p>
+                  <p>{plural(asking, "This deletes {count} tour from this device for good. The tour on the screen stays until you close the tab.", "This deletes {count} tours from this device for good. The tour on the screen stays until you close the tab.")}</p>
                   <button
                     type="button"
                     className="button danger"

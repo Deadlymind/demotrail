@@ -1,6 +1,6 @@
 "use client";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { toShow } from "@/engine/pictures";
+import { knownSize, toShow } from "@/engine/pictures";
 import type { Player, Show } from "@/engine/player";
 import { playerCss } from "@/engine/player-css";
 import { player } from "@/engine/run";
@@ -24,12 +24,12 @@ type Grip = { pin: number; id: number; x: number; y: number; scrolled: number; f
  * player: only the camera stays back while places are chosen, and it comes
  * closer when `near` is set, to judge the look.
  */
-export function EditStage({ tour, near, onWords, onTip }: { tour: Tour; near: boolean; onWords: (field: "title" | "note" | "label") => void; /** Hears where the marker is, from the left edge of the window. */ onTip?: (x: number | null) => void }) {
+export function EditStage({ tour, near, onWords, onTip }: { tour: Tour; near: boolean; onWords: (field: "title" | "note" | "label") => void; /** For a sign below the picture: hears where the marker is, from the left edge of the window. */ onTip?: (x: number | null) => void }) {
   const { trail, at, pin, screen } = tour;
   const lang = useLocale();
   const room = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const run = useRef<{ player: Player; lang: string; near: boolean } | null>(null);
+  const run = useRef<{ player: Player; lang: string; kind: string } | null>(null);
   const grip = useRef<Grip | null>(null);
   const wantsFocus = useRef(false);
   const added = useRef(0);
@@ -47,12 +47,16 @@ export function EditStage({ tour, near, onWords, onTip }: { tour: Tour; near: bo
   }, [trail, lang]);
   const dressed = useMemo(() => (show && !near ? { ...show, zoom: 1, dim: 0, pointer: false, stops: show.stops.map(({ zoom: _, ...stop }) => stop) } : show), [show, near]);
 
+  // Where the sign stands below the picture there is none on it.
+  const kind = near ? "near" : onTip ? "bare" : "whole";
+
   useEffect(() => {
     if (!dressed?.stops[at] || !root.current) return;
-    if (run.current?.lang === dressed.lang && run.current.near === near) run.current.player.update(dressed, at);
+    if (run.current?.lang === dressed.lang && run.current.kind === kind) run.current.player.update(dressed, at);
     else {
       run.current?.player.destroy();
-      run.current = { lang: dressed.lang, near, player: player(root.current, dressed, playerWords(), { controls: false, line: false, whole: !near, still: !near, start: at }) };
+      const near = kind === "near";
+      run.current = { lang: dressed.lang, kind, player: player(root.current, dressed, playerWords(), { controls: false, line: false, whole: !near, still: !near, sign: kind !== "bare", start: at }) };
       setReady(true);
     }
     const stop = dressed.stops[at];
@@ -66,7 +70,7 @@ export function EditStage({ tour, near, onWords, onTip }: { tour: Tour; near: bo
       if (index === pin && wantsFocus.current) mark.focus({ preventScroll: true });
     });
     if (pin >= 0) wantsFocus.current = false;
-  }, [dressed, at, pin, near]);
+  }, [dressed, at, pin, kind]);
   useEffect(
     () => () => {
       run.current?.player.destroy();
@@ -166,7 +170,8 @@ export function EditStage({ tour, near, onWords, onTip }: { tour: Tour; near: bo
   // A page captured from top to bottom keeps its width here and scrolls to the marker that is chosen.
   const long = !!stop && !near && isLong(stop);
   const remember = useLongPage(room, tour, { ready: long, chosen: screen?.spots[pin]?.y, first: screen?.spots[0]?.y ?? 0, isHeld: () => !!grip.current });
-  const style = { "--ratio": stop ? stop.h / stop.w : 0.6, "--dt-font": trail.letters ? "var(--type)" : undefined } as CSSProperties;
+  const size = stop ?? (screen && knownSize(screen.src)) ?? { w: 16, h: 10 };
+  const style = { "--ratio": size.h / size.w, "--dt-font": trail.letters ? "var(--type)" : undefined } as CSSProperties;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a pad for the pointer; from the keyboard, the markers in it and the panel do the same
     <div ref={room} className="edit-stage" style={style} data-preview="" data-ready={ready || undefined} data-near={near || undefined} data-long={long || undefined} onScroll={remember} onPointerDownCapture={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={click} onDoubleClick={follow} onKeyDownCapture={press}>

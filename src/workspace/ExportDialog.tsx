@@ -379,7 +379,7 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
         ]}
         onChange={setCut}
       />
-      <div className="row export-do">
+      <div className="row export-do" data-full="">
         <button type="button" className="button main" disabled={!still} onClick={() => still && keep(still.blob, name)}>
           <Download size={20} aria-hidden="true" />
           {t("Download the picture")}

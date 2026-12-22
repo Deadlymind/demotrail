@@ -37,6 +37,7 @@ export type Opening = Box &
     /** The bar above and the edge around the picture. */
     bar: number;
     edge: number;
+    /** The sign stands below the picture. */
     narrow: boolean;
     /** There is more of the picture than the window shows. */
     cropped: boolean;
@@ -166,14 +167,36 @@ export function makeStage() {
     return still(box, markers.length === 1 ? { x: clamp(middle.x, box.left + far, box.right - far), y: clamp(middle.y, box.top + far, box.bottom - far) } : null);
   }
 
-  const isNarrow = (width: number, unit = 1) => width < 640 * unit;
+  /** As slim as a phone, or as a column of text. */
+  const isSlim = (width: number, unit = 1) => width < 640 * unit;
+  /** The edge around the picture and the bar above it. */
+  function rim({ width, frame, unit = 1 }: Pick<Scene, "width" | "frame" | "unit">) {
+    const slim = isSlim(width, unit);
+    return { edge: (frame === "Phone" ? (slim ? 6 : 10) : frame === "Browser" ? 1 : 0) * unit, bar: (frame === "Browser" ? (slim ? 22 : 30) : 0) * unit };
+  }
+  /** The window for a long page is this wide when it is this high. */
+  const pageWidth = ({ stop, frame, unit = 1 }: Pick<Scene, "stop" | "frame" | "unit">, high: number) => Math.min(high * (frame === "Phone" ? 0.49 : 1.6), Math.max(stop.w, 480) * unit);
+  /** The distance between the picture and a sign beside it. With the sign itself it takes at least 220 more. */
+  const airOf = (look: string, unit: number) => 18 * unit + pointOf(look, false, unit);
+
+  /**
+   * Whether the sign stands below the picture, as on a phone. In a slim but low
+   * window, such as a tour in a blog or the editor on a small screen, an upright
+   * picture would be a stamp above its sign although there is room at its sides.
+   */
+  function isNarrow(scene: Scene): boolean {
+    const { width, height, stop, look, words = true, side = 20, unit = 1 } = scene;
+    const { edge, bar } = rim(scene);
+    const high = height - bar - 2 * edge;
+    const wide = isLong(stop) ? pageWidth(scene, high) : (high * stop.w) / stop.h;
+    return isSlim(width, unit) && (!words || wide + 2 * edge + 2 * side * unit + 220 * unit + airOf(look, unit) > width);
+  }
 
   /** How large the picture is, where its window stands and what is left beside it. */
-  function open({ width, height, stop, look, frame, signH, whole = false, right = false, words = true, side = 20, unit = 1 }: Scene): Opening & { fit: number; base: number } {
-    const narrow = isNarrow(width, unit);
-    const browser = frame === "Browser";
-    const edge = (frame === "Phone" ? (narrow ? 6 : 10) : browser ? 1 : 0) * unit;
-    const bar = (browser ? (narrow ? 22 : 30) : 0) * unit;
+  function open(scene: Scene): Opening & { fit: number; base: number } {
+    const { width, height, stop, look, signH, whole = false, right = false, words = true, side = 20, unit = 1 } = scene;
+    const narrow = isNarrow(scene);
+    const { edge, bar } = rim(scene);
     const below = narrow && signH ? signH + pointOf(look, true, unit) + 10 * unit : 0;
     const roomH = Math.max(120 * unit, height - below - bar - 2 * edge);
     // On a phone a whole desktop picture would be a stamp, and a long page
@@ -183,7 +206,7 @@ export function makeStage() {
     const span = (list: readonly number[]) => (Math.max(...list) - Math.min(...list)) / 100;
     const size = (roomW: number) => {
       const fit = Math.min(roomW / stop.w, roomH / stop.h);
-      const page = Math.min(roomW, roomH * (frame === "Phone" ? 0.49 : 1.6), Math.max(stop.w, 480) * unit) / stop.w;
+      const page = Math.min(roomW, pageWidth(scene, roomH)) / stop.w;
       const wanted = narrow ? Math.max(roomW / stop.w, roomH / stop.h) : long ? page : fit;
       const together = stop.spots.length > 1 ? Math.min((roomW - 70 * unit) / (span(stop.spots.map((spot) => spot.x)) * stop.w + 1), (roomH - 70 * unit) / (span(stop.spots.map((spot) => spot.y)) * stop.h + 1)) : Number.POSITIVE_INFINITY;
       const near = clamp(wanted, fit, Math.max(fit, Math.min(long ? wanted : fit * 2.6, together)));
@@ -199,7 +222,7 @@ export function makeStage() {
     if (!narrow && words && look !== "subtitles") {
       // Words stand beside the picture. It moves to the end of the window for them,
       // and gives up to a fifth of its width when there would not be enough room.
-      const air = 18 * unit + pointOf(look, false, unit);
+      const air = airOf(look, unit);
       const needs = 220 * unit + air;
       const most = width - 2 * edge - 2 * margin - needs;
       const smaller = shown.w <= most ? shown : size(Math.max(1, most));
@@ -243,7 +266,7 @@ export function makeStage() {
     return { ...opening, to, points, stand, signW, signH };
   }
 
-  /** The most room a sign may take in its line of reading. On a narrow screen it has all of it. */
+  /** The most room a sign may take in its line of reading. Below the picture it has all of it. */
   function signRoom(scene: Scene): number {
     const { width, look, unit = 1 } = scene;
     const { narrow, beside, w, points, light } = arrange({ ...scene, signW: 0, signH: 0 });
@@ -378,7 +401,7 @@ export function makeStage() {
     return light(background) / light(dark) > 1.05 / light(background) ? dark : "#ffffff";
   }
 
-  return { clamp, ease, camera, isLong, isAlike, between, travel, distance, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink };
+  return { clamp, ease, camera, isLong, isAlike, between, travel, distance, isSlim, isNarrow, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink };
 }
 export type Stage = ReturnType<typeof makeStage>;
-export const { ease, camera, isLong, isAlike, between, travel, distance, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink } = makeStage();
+export const { ease, camera, isLong, isAlike, between, travel, distance, isNarrow, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink } = makeStage();

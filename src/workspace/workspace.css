@@ -444,18 +444,17 @@
 .stop-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
   margin: 2px -10px 0;
 }
 .panel-parts .stop-tools button {
   display: grid;
-  flex: 1 0 66px;
+  flex: 1 0 56px;
   justify-items: center;
   align-content: center;
   gap: 5px;
   min-width: max-content;
   min-height: 56px;
-  padding: 5px 4px 2px;
+  padding: 5px 3px 2px;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;

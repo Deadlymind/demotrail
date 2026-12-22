@@ -227,12 +227,13 @@ export function makePlayer(stage: Stage, ways: Ways) {
       const speaks = options.sign !== false && show.stops.some(({ title, note, spots }) => title || note || spots.length > 1 || spots.some(({ label }) => label));
       const plan = { width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: 0, signH: 0, whole, right: show.right, words: speaks, side: options.side };
       const most = stage.signRoom(plan);
-      root.toggleAttribute("data-narrow", most === width);
+      const isBelow = stage.isNarrow(plan);
+      root.toggleAttribute("data-narrow", stage.isSlim(width));
       root.toggleAttribute("data-tiny", width < 330);
       sign.style.maxWidth = `${most}px`;
-      sign.style.width = most === width ? `${width}px` : "";
+      sign.style.width = isBelow ? `${width}px` : "";
       // Long texts and long lists scroll on their sign instead of running off the screen.
-      const high = most === width ? height * 0.5 : height - 16;
+      const high = isBelow ? height * 0.5 : height - 16;
       sign.toggleAttribute("data-long", false);
       const isTall = sign.offsetHeight > high;
       sign.toggleAttribute("data-long", isTall);

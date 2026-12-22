@@ -1,6 +1,6 @@
 import { loadImage } from "./pictures";
 import type { PlayerWords, Show, Stop } from "./player";
-import { arrange, between, depart, ink, isAlike, isLong, type Layout, moment, outline, pace, passage, shadeOf, signRoom, travel, type View } from "./stage";
+import { arrange, between, depart, ink, isAlike, isLong, isNarrow, type Layout, moment, outline, pace, passage, shadeOf, signRoom, travel, type View } from "./stage";
 import { clamp } from "./trail";
 import { ahead, caption } from "./ways";
 
@@ -92,12 +92,13 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
   const type = show.look === "subtitles" ? { title: 19, note: 19, weight: 800, gap: 2 } : show.look === "bubble" ? { title: 20, note: 16, weight: 800, gap: 8 } : { title: 23, note: 16, weight: 900, gap: 8 };
 
   let clock = 0;
-  const isNarrow = width < 640 * unit;
   const speaks = way.some((at, index) => show.stops[at].title || show.stops[at].note || captions[index].some(Boolean));
   const scenes = way.map((at, index): Scene => {
     const stop = show.stops[at];
-    const plan = { width: isNarrow ? width - 24 * unit : width, height: stageH, stop, look: show.look, frame: show.frame, zoom: stop.zoom ?? show.zoom, signW: 0, signH: 0, right: show.right, words: speaks, unit };
-    const room = isNarrow ? width : signRoom(plan);
+    const plan = { width, height: stageH, stop, look: show.look, frame: show.frame, zoom: stop.zoom ?? show.zoom, signW: 0, signH: 0, right: show.right, words: speaks, unit };
+    const isBelow = isNarrow(plan);
+    if (isBelow) plan.width -= 24 * unit;
+    const room = isBelow ? width : signRoom(plan);
     const most = room - 2 * pad.x;
     const title = words(stop.title, most, type.weight, type.title * unit, 1.12);
     const note = words(stop.note, most, 400, type.note * unit, 1.4);
@@ -111,16 +112,16 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
     const isEmpty = !title.rows.length && !note.rows.length && !directions.length;
     const signH = isEmpty ? 0 : pad.top + tall(title) + (title.rows.length && note.rows.length ? type.gap * unit : 0) + tall(note) + (listH ? listH + 4 * unit : 0) + pad.bottom;
     const widest = Math.max(0, ...title.rows.map((row) => row.width), ...note.rows.map((row) => row.width), ...directions.flatMap((row) => row.words.rows.map((one) => one.width + 45 * unit)));
-    const signW = isEmpty ? 0 : isNarrow ? width - 24 * unit : Math.max(150 * unit, Math.min(room, widest + 2 * pad.x));
+    const signW = isEmpty ? 0 : isBelow ? plan.width : Math.max(150 * unit, Math.min(room, widest + 2 * pad.x));
     // Nobody can scroll in a film: a sign that is too high for the picture is drawn smaller.
-    const fit = Math.min(1, (isNarrow ? stageH * 0.5 : stageH - 16 * unit) / Math.max(1, signH));
+    const fit = Math.min(1, (isBelow ? stageH * 0.5 : stageH - 16 * unit) / Math.max(1, signH));
     const layout = arrange({ ...plan, signW: signW * fit, signH: signH * fit });
-    if (isNarrow && layout.stand) {
+    if (isBelow && layout.stand) {
       const spare = (signW - signW * fit) / 2;
       layout.stand.left += spare;
       layout.stand.tip = clamp(layout.stand.tip - spare, 24 * unit, signW * fit - 24 * unit);
     }
-    if (isNarrow) {
+    if (isBelow) {
       // A tall film has the edge of a phone: everything keeps a little distance from it.
       const shift = 12 * unit;
       layout.left += shift;

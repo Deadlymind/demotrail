@@ -350,6 +350,36 @@ test("two tabs with two tours lose neither of them", async ({ page, context }) =
   await expect(nameIn(page)).toHaveValue("In the second tab");
 });
 
+test("a tour that is changed in two tabs at once keeps both versions", async ({ page, context }) => {
+  await open(page);
+  const nameIn = (tab: Page) => tab.getByLabel("Tour title");
+  const keeps = async (tab: Page) => {
+    await expect(tab.locator(".safe")).toContainText("Saving");
+    await expect(tab.locator(".safe")).toContainText("Saved");
+  };
+  await nameIn(page).fill("One tour");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  const twin = await context.newPage();
+  await open(twin);
+  await expect(nameIn(twin)).toHaveValue("One tour");
+  // What changes in the first second after opening counts as the work of the page, not of a person.
+  await twin.waitForTimeout(1200);
+  await nameIn(twin).fill("Changed in the second tab");
+  await keeps(twin);
+  await page.getByLabel("Title", { exact: true }).fill("Changed in the first tab");
+  await keeps(page);
+  await twin.close();
+  // The next visit shows the later one and offers the other.
+  await open(page);
+  await expect(nameIn(page)).toHaveValue("One tour");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Changed in the first tab");
+  await page.getByRole("button", { name: "Show the other one" }).click();
+  await expect(nameIn(page)).toHaveValue("Changed in the second tab");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Follow the marker");
+  await page.getByRole("button", { name: "Switch back" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Changed in the first tab");
+});
+
 test("the last letters before a reload are kept", async ({ page }) => {
   await open(page);
   const note = page.locator("#stop-note");
@@ -861,11 +891,15 @@ test("the sizes between and below the usual ones hold", async ({ page }) => {
     expect(await overflow(page)).toEqual([]);
     await shoot(page, `app-${name}-home`);
     await open(page);
+    await shoot(page, `app-${name}-signs`);
     await page.getByRole("button", { name: "Tours" }).click();
     await page.getByRole("button", { name: /The plant clinic/ }).first().click();
     await expect(page.getByLabel("Tour title")).toHaveValue("The plant clinic");
     await settle(page, 600);
     expect(await overflow(page)).toEqual([]);
+    // An upright picture has the height of its stage, and its sign finds room beside it or below.
+    const [frame, stage] = [await page.locator(".edit-stage .dt-window").boundingBox(), await page.locator(".edit-stage").boundingBox()];
+    expect((frame?.height ?? 0) / (stage?.height ?? 1)).toBeGreaterThan(0.8);
     await shoot(page, `app-${name}-editor`);
     await turn(page, /^Map/);
     await expect(page.locator(".map-stop")).toHaveCount(9);

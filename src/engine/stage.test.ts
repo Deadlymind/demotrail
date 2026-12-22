@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, camera, depart, distance, ease, ink, isLong, makeStage, moment, outline, pace, passage, signRoom, travel } from "./stage";
+import { arrange, camera, depart, distance, ease, ink, isLong, isNarrow, makeStage, moment, outline, pace, passage, signRoom, travel } from "./stage";
 
 const stop = { w: 1200, h: 750, spots: [{ x: 90, y: 50 }] };
 const scene = { width: 1000, height: 600, stop, look: "signpost", frame: "Browser", zoom: 1.4, signW: 300, signH: 160 };
@@ -93,6 +93,19 @@ describe("the sign", () => {
     const whole = arrange({ ...scene, width: 390, height: 600, signW: 390, whole: true });
     expect(whole.w).toBeCloseTo(388, 0);
     expect(whole.h / whole.w).toBeCloseTo(750 / 1200, 2);
+  });
+  it("stays beside an upright picture in a slim but low window, where the picture would be a stamp above it", () => {
+    const phone = { w: 390, h: 844, spots: [{ x: 14, y: 68 }, { x: 14, y: 78 }] };
+    for (const look of ["signpost", "callout", "bubble"]) {
+      const { narrow, h, left, right, box } = written({ ...scene, width: 636, height: 460, frame: "Phone", look, stop: phone });
+      expect(narrow).toBe(false);
+      expect(h).toBeGreaterThan(440);
+      expect(box.right <= left || box.left >= right).toBe(true);
+    }
+    // A wide picture leaves no room there, and neither does a phone that is held upright.
+    expect(isNarrow({ ...scene, width: 636, height: 460 })).toBe(true);
+    expect(isNarrow({ ...scene, width: 390, height: 640, frame: "Phone", stop: phone })).toBe(true);
+    expect(isNarrow({ ...scene, width: 640, height: 460 })).toBe(false);
   });
   it("is a closed shape in every look and on every side", () => {
     for (const look of ["signpost", "callout", "bubble", "subtitles"]) for (const side of ["none", "left", "right", "top", "bottom"] as const) expect(outline(look, side, 200, 100, 50).shape).toMatch(/^M[-\d. ]+Q.*Z$/);

@@ -734,6 +734,17 @@
   background: var(--yellow);
   color: var(--night);
 }
+.strip .strip-note {
+  align-self: center;
+  width: 230px;
+  margin-inline-start: 14px;
+  padding-top: 18px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.strip .strip-note::before {
+  display: none;
+}
 .strip-gap {
   position: absolute;
   z-index: 2;
@@ -1203,7 +1214,8 @@
   .edit-stage:not([data-near]) {
     height: min(52svh, calc((100vw - 16px) * var(--ratio) + 24px));
   }
-  .edit-stage:not([data-near]) .dt[data-narrow] .dt-sign {
+  .edit-stage:not([data-near]) .dt[data-narrow] .dt-sign,
+  .edit-stage[data-near] .dt[data-narrow] .dt-note {
     display: none;
   }
   .stage {

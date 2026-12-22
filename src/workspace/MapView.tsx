@@ -9,7 +9,7 @@ import { lineKey, nameOf, RouteMap, roomy } from "@/ui/RouteMap";
 import type { Tour } from "./useTour";
 
 /** The scales of the map. The largest one that shows everything is taken. */
-const scales: readonly MapSizes[] = [roomy, { column: 164, lane: 134, slim: 40, plateW: 108, plateH: 72, edge: 32, apart: 12, round: 16 }, { column: 140, lane: 112, slim: 34, plateW: 90, plateH: 58, edge: 28, apart: 12, round: 14 }];
+const scales: readonly MapSizes[] = [roomy, { column: 164, lane: 134, slim: 40, plateW: 108, plateH: 72, edge: 32, apart: 12, round: 16 }, { column: 140, lane: 112, slim: 34, plateW: 90, plateH: 58, edge: 28, apart: 12, round: 14 }, { column: 124, lane: 94, slim: 30, plateW: 78, plateH: 48, edge: 24, apart: 12, round: 12 }];
 
 /** What a finding means, and the change that puts it right. */
 function useAdvice(tour: Tour) {

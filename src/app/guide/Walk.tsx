@@ -16,7 +16,7 @@ export function Walk() {
   useEffect(() => {
     let active = true;
     let run: Player | null = null;
-    void toShow({ ...clinicTrail(), line: false }, lang, rtl()).then((show) => {
+    void toShow({ ...clinicTrail(), line: false, frame: "None" }, lang, rtl()).then((show) => {
       if (active && root.current) run = player(root.current, show, playerWords());
     });
     return () => {

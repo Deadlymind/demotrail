@@ -76,7 +76,6 @@ function holiday(): string {
   return shell(2, `${box(0, 90, W, 660, 0, "#fdf3e4")}${view}${shelf(600)}${plants}${line(600, 676, t("Enjoy your holiday."), { size: 32, weight: 700, anchor: "middle", most: 600 })}${line(600, 718, t("Nora has the watering can."), { size: 25, anchor: "middle", most: 600 })}`);
 }
 
-export const thirstyCount = 5;
 /** The pictures alone, for places that show the app without a tour. */
 export const thirstyPictures = { size: { w: W, h: H }, today, thirsty, better, sitter, holiday };
 

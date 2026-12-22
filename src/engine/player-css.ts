@@ -78,11 +78,11 @@ export const playerCss = `
 .dt-controls{grid-row:3;display:flex;align-items:center;gap:4px 18px;padding:12px 20px 16px}
 .dt-controls .dt-button{padding:0 6px}
 .dt .dt-controls .dt-main{padding:0 24px;margin-inline-start:auto}
-.dt-count{font-variant-numeric:tabular-nums}
+.dt-count{font-variant-numeric:tabular-nums;white-space:nowrap}
 .dt-controls button:disabled{opacity:.45;cursor:default}
 .dt-play .dt-icon{fill:currentColor}
 .dt-play[data-on] .dt-icon{fill:none;stroke-width:4}
-.dt[data-narrow] .dt-controls{padding:10px 12px 12px;gap:2px 6px}
+.dt[data-narrow] .dt-controls{padding:10px 12px 12px;gap:2px}
 .dt[data-narrow] .dt-controls .dt-button:not(.dt-main){min-width:44px}
 .dt[data-narrow] .dt-controls .dt-button:not(.dt-main) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dt[data-narrow] .dt-title{font-size:21px}

@@ -11,7 +11,7 @@ const lift = (from: number, to: number) => Math.min(30, 10 + 5 * Math.abs(to - f
 
 /** All stops in their order, like the line above the doors of a train. Roads that skip stops or lead back run above it. */
 export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd: () => void }) {
-  const { trail, at } = tour;
+  const { trail, at, untouched } = tour;
   const { screens } = trail;
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -138,6 +138,7 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
                 <span className="strip-name">{t("Add screens")}</span>
               </button>
             </li>
+            {untouched ? <li className="strip-note">{t("Your first images will replace this sample.")}</li> : null}
           </ol>
           {drag ? <b className="strip-gap" style={{ "--gap": drag.gap } as CSSProperties} /> : null}
         </div>

@@ -360,20 +360,21 @@ export function makePlayer(stage: Stage, ways: Ways) {
           }
           return element;
         };
+        const number = new Intl.NumberFormat(show.lang).format(index + 1);
         const mark = build("dt-mark", marks);
-        mark.setAttribute("aria-label", isLink ? `${name} (${words.opens})` : name);
+        mark.setAttribute("aria-label", `${several ? `${number}. ` : ""}${name}${isLink ? ` (${words.opens})` : ""}`);
         if (index === 0) {
           const ring = draw("svg", { class: "dt-ring", viewBox: "0 0 60 60", "aria-hidden": "true" }, mark);
           draw("circle", { cx: 30, cy: 30, r: 26, pathLength: 1 }, ring);
         }
         const disc = make("span", "dt-disc", mark);
-        if (several) disc.textContent = new Intl.NumberFormat(show.lang).format(index + 1);
+        if (several) disc.textContent = number;
         else if (isLink) icon("out", disc);
         // A single marker says everything itself, unless it has words of its own.
         if (!several && !spot.label) return;
         const row = build("dt-direction", list);
         const badge = make("span", "dt-disc", row);
-        if (several) badge.textContent = new Intl.NumberFormat(show.lang).format(index + 1);
+        if (several) badge.textContent = number;
         else icon(isLink ? "out" : "next", badge);
         make("span", "", row, name);
       });

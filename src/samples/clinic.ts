@@ -31,7 +31,6 @@ const draw = {
   recipe: () => screen("#fdf0c4", t("Your prescription"), `<g transform="rotate(-3 300 470)">${box(90, 270, 420, 380, 8, "#ffffff")}${line(130, 336, t("Once a week"), { size: 34, weight: 700, most: 340 })}${[0, 1, 2, 3, 4, 5, 6].map((index) => (index === 4 ? dot(146 + index * 51, 396, 22, "#3aa0dc") + drop(146 + index * 51, 395, 15, "#ffffff") : dot(146 + index * 51, 396, 20, "#e8eee3"))).join("")}${lines(130, 474, t("One glass of water, and a kind word."), 340, { size: 28 })}${stroke("M330 600c20-40 34-30 30-4s16 8 26-8s20 0 40-2", "#0b4fc4", 5)}</g>`, answers([t("Thank you, doctor"), t("The next one, please")])),
   well: () => screen("#d9efd3", t("Get well soon"), `${at(128, 672, 0.9, rosemary())}${at(478, 672, 0.9, ivy())}${at(300, 672, 1.4, monstera("rose"))}${[[300, 300], [196, 390], [408, 372]].map(([x, y]) => [0, 72, 144, 216, 288].map((turn) => `<ellipse cx="${x}" cy="${y - 19}" rx="12" ry="19" fill="#f0a3b4" transform="rotate(${turn} ${x} ${y})"/>`).join("") + dot(x, y, 10, "#ffd873")).join("")}`, advice(780, t("We will ask how it is doing on Friday."))),
 };
-export const clinicPictures = draw;
 
 const spot = (x: number, y: number, label = "", target = ""): Spot => ({ x: rtl() ? 100 - Math.round((x / W) * 1000) / 10 : Math.round((x / W) * 1000) / 10, y: Math.round((y / H) * 1000) / 10, label, target });
 const row = (index: number, from = 760) => from + index * 118 + 46;

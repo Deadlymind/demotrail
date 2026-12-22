@@ -513,7 +513,7 @@
   }
   .hero-scene {
     grid-row: 3;
-    height: calc((100vw - 96px) * 0.625 + 64px);
+    height: calc((100vw - 96px) * 0.625 + 28px);
   }
   .hero-go {
     grid-row: 4;

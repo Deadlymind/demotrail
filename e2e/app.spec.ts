@@ -1,5 +1,6 @@
 // What people do with DemoTrail, from the first look to the finished file.
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { png } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
@@ -349,7 +350,7 @@ test("the notes stay with the presenter", async ({ page }) => {
   await shoot(second, "app-notes");
   await page.keyboard.press("Escape");
   await expect(theatre).toBeHidden();
-  expect(second.isClosed()).toBe(true);
+  await expect.poll(() => second.isClosed()).toBe(true);
 });
 
 test("from the home page to the editor with nothing but the keyboard", async ({ page }) => {
@@ -381,6 +382,91 @@ test("from the home page to the editor with nothing but the keyboard", async ({ 
   await expect(page.locator(markers)).toHaveCount(0);
   await page.locator("body").press("n");
   await expect(page.locator(markers)).toHaveCount(1);
+});
+
+/** Nothing that keeps people out, in the state the page is in right now. */
+const sound = async (page: Page, state: string) => {
+  await page.waitForTimeout(350);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const serious = violations.filter((found) => found.impact === "serious" || found.impact === "critical");
+  expect.soft(serious.map((found) => `${found.id}: ${found.nodes.slice(0, 4).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).join(" | ")}`), state).toEqual([]);
+};
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`every state of the editor is accessible in ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme });
+    await open(page);
+    await page.locator(".pin-head").first().click();
+    await sound(page, "a chosen marker");
+    await page.getByRole("button", { name: "Cover something" }).click();
+    await expect(page.locator(".cover")).toHaveCount(1);
+    await sound(page, "a chosen cover");
+    await turn(page, /^Map/);
+    await sound(page, "the map");
+    await turn(page, "Look");
+    await sound(page, "the look");
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    for (const format of ["HTML file", "Your website", "Video", "Picture", "Project file"]) {
+      await turn(page, new RegExp(`^${format}`));
+      await sound(page, format);
+    }
+    await shoot(page, `app-project-${colorScheme}`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.waitForTimeout(1100);
+    await sound(page, "playing");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Tours" }).click();
+    await sound(page, "the shelf");
+    await page.getByRole("button", { name: "New tour" }).click();
+    await sound(page, "nothing yet");
+  });
+}
+
+test("tall, long and tiny pictures find their place", async ({ page }) => {
+  await open(page);
+  const lines = (w: number, h: number, name: string) => png(w, h, (x, y) => (y < h * 0.08 ? [11, 79, 196, 255] : (Math.floor(y / 24) + Math.floor(x / 90)) % 3 ? [250, 250, 252, 255] : [190, 205, 230, 255]), name);
+  await page.locator("input[type=file]").setInputFiles([lines(390, 844, "1 phone.png"), lines(900, 4200, "2 long page.png"), lines(72, 48, "3 tiny.png"), lines(2600, 400, "4 wide.png")]);
+  await expect(page.locator(".strip-name").first()).toHaveText("phone");
+  for (const name of ["phone", "long", "tiny", "wide"]) {
+    await page.locator("body").press("n");
+    await page.waitForTimeout(300);
+    await shoot(page, `app-size-${name}`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("PageDown");
+  }
+  await turn(page, "Covers");
+  await page.locator(".strip-name", { hasText: "long page" }).click();
+  await page.waitForTimeout(300);
+  await shoot(page, "app-size-long-cover");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForTimeout(1300);
+  await shoot(page, "app-size-play");
+});
+
+test("other languages and the end of the road", async ({ page }) => {
+  await page.setViewportSize(sizes.desktop);
+  await page.goto("/editor/?lang=ar");
+  await expect(page.locator(".edit-stage[data-ready]")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await settle(page, 700);
+  await shoot(page, "app-ar-editor");
+  await page.locator(".modes input").nth(2).click();
+  await settle(page);
+  await shoot(page, "app-ar-map");
+  await page.locator(".bar-out .main").click();
+  await settle(page, 600);
+  await shoot(page, "app-ar-download");
+  await page.setViewportSize(sizes.phone);
+  await page.goto("/editor/?lang=de");
+  await expect(page.locator(".edit-stage[data-ready]")).toBeVisible();
+  await settle(page, 700);
+  await shoot(page, "app-de-phone");
+  await page.setViewportSize(sizes.desktop);
+  await page.goto("/nowhere/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await settle(page);
+  await shoot(page, "app-404");
 });
 
 test.describe("on a phone", () => {

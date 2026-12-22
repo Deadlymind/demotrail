@@ -4,6 +4,7 @@ import { useState } from "react";
 import { readScreens } from "@/engine/pictures";
 import { t } from "@/i18n";
 import { toast, useIntake, writeKey } from "@/kit";
+import { explain, leftOut } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
 import { Fork } from "./Fork";
 import { Hero } from "./Hero";
@@ -25,11 +26,11 @@ export function Home() {
     onFiles: async (files) => {
       setBusy(true);
       try {
-        await writeKey(incomingKey, await readScreens(files));
+        await writeKey(incomingKey, await readScreens(files, leftOut));
         location.href = "/editor/";
       } catch (problem) {
         setBusy(false);
-        toast.error(t(problem instanceof Error ? problem.message : "Could not open that image."));
+        toast.error(explain(problem));
       }
     },
   });

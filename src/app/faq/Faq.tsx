@@ -10,7 +10,7 @@ export function Faq() {
     {
       title: t("Making a tour"),
       list: [
-        { id: "pictures", ask: t("Which pictures can I use?"), say: [t("PNG, JPG, WebP, AVIF, GIF and BMP, up to 16 MB each and up to 50 in one tour. Very large pictures are made smaller, to at most 2400 pixels across. A GIF becomes a still picture.")] },
+        { id: "pictures", ask: t("Which pictures can I use?"), say: [t("PNG, JPG, WebP, AVIF, GIF and BMP, up to 16 MB each and up to 50 in one tour. Very large pictures are made smaller, to at most 2400 pixels across. A GIF becomes a still picture. A page captured from top to bottom works too: the tour moves along it from marker to marker.")] },
         { id: "fork", ask: t("Can people choose their own way?"), say: [t("Yes. Put several markers on one picture, give each of them words, and choose where they lead: to any stop, to the end, or to a web address. The map in the editor shows all ways through the tour.")] },
         { id: "phone", ask: t("Does it work on a phone?"), say: [t("Tours do, and so does the editor. On a narrow screen the picture moves close to the marker and the sign stands below it. With a mouse you place markers faster.")] },
         { id: "languages", ask: t("Which language does my tour speak?"), say: [t("Your signs say what you write. The buttons around them take the language this page is set to when you download, in 20 languages, also from right to left.")] },

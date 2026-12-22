@@ -44,10 +44,10 @@ function Header() {
       <div className="top-end">
         <LanguageMenu />
         <ThemeButton />
-        <LoadoutButton />
         <button type="button" className="round menu-button" aria-label={t("Menu")} aria-haspopup="dialog" onClick={() => menu.current?.showModal()}>
           <Menu size={24} aria-hidden="true" />
         </button>
+        <LoadoutButton />
       </div>
       <dialog ref={menu} className="menu" aria-label={t("Menu")}>
         <div className="menu-top">

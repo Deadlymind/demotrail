@@ -1,6 +1,6 @@
 import { loadImage } from "./pictures";
 import type { Show, Stop } from "./player";
-import { arrange, between, ink, type Layout, moment, outline, pace, passage, signRoom, travel, type View } from "./stage";
+import { arrange, between, depart, ink, isAlike, isLong, type Layout, moment, outline, pace, passage, signRoom, travel, type View } from "./stage";
 import { ahead } from "./ways";
 
 // The tour as a film: the main way, drawn on a canvas with the geometry of the
@@ -279,7 +279,8 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     const part = moment(time - scene.from);
     const { stop, image, layout } = scene;
     const { left, top, w, h, bar, edge, to } = layout;
-    const view: View = last ? between(last.layout.to, to, part.camera) : to;
+    const from = last || isLong(stop) ? depart(last ? { view: last.layout.to, w: last.stop.w, h: last.stop.h } : null, stop, layout) : to;
+    const view: View = between(from, to, part.camera);
     const press = index < scenes.length - 1 ? Math.max(0, 1 - (scene.to - time) / pressing) : 0;
 
     pen.save();
@@ -314,13 +315,17 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     pen.rect(left, top, w, h);
     pen.clip();
     pen.imageSmoothingQuality = "high";
-    const picture = (source: HTMLImageElement, alpha: number) => {
+    const picture = (source: HTMLImageElement, alpha: number, x: number, y: number, size: { w: number; h: number }, scale: number) => {
       pen.globalAlpha = alpha;
-      pen.drawImage(source, left + view.x, top + view.y, stop.w * view.scale, stop.h * view.scale);
+      pen.drawImage(source, x, y, size.w * scale, size.h * scale);
       pen.globalAlpha = 1;
     };
-    if (last && part.swap < 1) picture(last.image, 1);
-    picture(image, last ? part.swap : 1);
+    if (last && part.swap < 1) {
+      // A picture of the same shape moves along with the new one. Any other stays where it was.
+      if (isAlike(last.stop, stop)) picture(last.image, 1, left + view.x, top + view.y, stop, view.scale);
+      else picture(last.image, 1, last.layout.left + last.layout.to.x, last.layout.top + last.layout.to.y, last.stop, last.layout.to.scale);
+    }
+    picture(image, last ? part.swap : 1, left + view.x, top + view.y, stop, view.scale);
     const live = stop.spots.map((spot) => ({ x: left + view.x + (spot.x / 100) * stop.w * view.scale, y: top + view.y + (spot.y / 100) * stop.h * view.scale }));
     if (live.length) {
       const radius = Math.min(76 * unit, w * 0.16);

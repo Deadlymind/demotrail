@@ -583,6 +583,7 @@
     min-height: 58px;
     margin: 16px 0 0;
     padding: 14px 20px 10px !important;
+    border-radius: 8px;
     text-align: center;
   }
   .hero-go::after {

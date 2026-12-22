@@ -423,6 +423,23 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+test("a broken picture does not hold up the others", async ({ page }) => {
+  await open(page);
+  const broken = { name: "2 torn.png", mimeType: "image/png", buffer: Buffer.from("this is no picture") };
+  const files = page.locator("input[type=file]");
+  await files.setInputFiles([secret("10 the end.png"), broken, secret("1 the start.png")]);
+  // In the order of their numbers, and the one that is missing is named.
+  await expect(page.locator(".strip-name").nth(0)).toHaveText("the start");
+  await expect(page.locator(".strip-name").nth(1)).toHaveText("the end");
+  await expect(page.locator(".strip li:not(.strip-add) button")).toHaveCount(2);
+  await expect(page.getByText(/^Left out 2 torn\.png\./)).toBeVisible();
+  await shoot(page, "app-left-out");
+  // Alone it changes nothing.
+  await files.setInputFiles([broken]);
+  await expect(page.getByText("Could not open that image.")).toBeVisible();
+  await expect(page.locator(".strip-name").nth(1)).toHaveText("the end");
+});
+
 test("tall, long and tiny pictures find their place", async ({ page }) => {
   await open(page);
   const lines = (w: number, h: number, name: string) => png(w, h, (x, y) => (y < h * 0.08 ? [11, 79, 196, 255] : (Math.floor(y / 24) + Math.floor(x / 90)) % 3 ? [250, 250, 252, 255] : [190, 205, 230, 255]), name);
@@ -431,17 +448,37 @@ test("tall, long and tiny pictures find their place", async ({ page }) => {
   for (const name of ["phone", "long", "tiny", "wide"]) {
     await page.locator("body").press("n");
     await page.waitForTimeout(300);
+    await expect(page.locator(markers)).toBeInViewport();
+    if (name === "long") {
+      // A page captured from top to bottom keeps its width and scrolls. As a whole it would be a thread.
+      const glass = await page.locator(".edit-stage .dt-glass").boundingBox();
+      expect(glass?.width).toBeGreaterThan(600);
+      expect(glass?.height).toBeGreaterThan(2800);
+    }
     await shoot(page, `app-size-${name}`);
     await page.keyboard.press("Escape");
     await page.keyboard.press("PageDown");
   }
   await turn(page, "Covers");
   await page.locator(".strip-name", { hasText: "long page" }).click();
+  await page.getByRole("button", { name: "Cover something" }).click();
+  await expect(page.locator(".cover")).toBeInViewport();
   await page.waitForTimeout(300);
   await shoot(page, "app-size-long-cover");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(1300);
   await shoot(page, "app-size-play");
+  const player = page.getByRole("dialog");
+  await player.getByRole("button", { name: "Next" }).click();
+  await page.waitForTimeout(1300);
+  const seen = await player.locator(".dt-glass").boundingBox();
+  expect(seen?.width, "visitors can read a long page").toBeGreaterThan(600);
+  await expect(player.locator(".dt-mark")).toBeInViewport();
+  await shoot(page, "app-size-play-long");
+  await player.getByRole("button", { name: "Show the whole picture" }).click();
+  await page.waitForTimeout(200);
+  expect((await player.locator(".dt-glass").boundingBox())?.width).toBeLessThan(200);
+  await shoot(page, "app-size-play-whole");
 });
 
 test("other languages and the end of the road", async ({ page }) => {
@@ -490,7 +527,7 @@ test.describe("on a phone", () => {
     await expect(page.locator(".map-stop")).toHaveCount(5);
     await shoot(page, "app-phone-map");
     await page.getByRole("radio", { name: "Look" }).tap();
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(1300);
     await shoot(page, "app-phone-look");
     expect(await overflow(page)).toEqual([]);
     await page.getByRole("button", { name: "Download", exact: true }).tap();

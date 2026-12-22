@@ -7,8 +7,9 @@ import type { Show } from "@/engine/player";
 import { rtl, t } from "@/i18n";
 import { copy, fileName, readableSize, save, toast } from "@/kit";
 import { Plate } from "@/ui/Plate";
+import { explain } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
-import { playerWords } from "@/words";
+import { filmOf, pageFile } from "@/workspace/out";
 import { homeTrail, type Own, withOwn } from "./tour";
 
 function Board({ title, text, children, action }: { title: string; text: string; children?: ReactNode; action: ReactNode }) {
@@ -44,18 +45,12 @@ export function Places({ own }: { own: Own | null }) {
     return () => watch.disconnect();
   }, []);
 
-  const makePage = async () => {
-    const [{ pageOf }, { packLetters }, show] = await Promise.all([import("@/engine/page"), import("@/engine/fonts"), tour()]);
-    const words = playerWords();
-    const letters = [show.title, ...show.stops.flatMap((one) => [one.title, one.note]), ...Object.values(words), "0123456789"].join(" ");
-    return new Blob([pageOf(show, words, await packLetters(letters))], { type: "text/html" });
-  };
   // Made as soon as it comes into view, so that the board can say how large the file is.
   // biome-ignore lint/correctness/useExhaustiveDependencies: made again when the language or the marker changes
   useEffect(() => {
     if (!near) return;
     let active = true;
-    const timer = setTimeout(() => void makePage().then((made) => active && setPage(made)), 300);
+    const timer = setTimeout(() => void tour().then((show) => pageFile(show, true)).then((made) => active && setPage(made)), 300);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -74,19 +69,19 @@ export function Places({ own }: { own: Own | null }) {
     setFilm({ part: 0 });
     const began = performance.now();
     try {
-      const [{ makeFilm }, { record: make, videoKinds }, { pageFont }] = await Promise.all([import("@/engine/film"), import("@/engine/video"), import("@/engine/fonts")]);
+      const { record: make, videoKinds } = await import("@/engine/video");
       const [kind] = await videoKinds();
       if (!kind) {
         setFilm(null);
         toast.error(t("This browser cannot make videos. Chrome, Edge, Firefox and Safari can in their newest versions."));
         return;
       }
-      const made = await makeFilm({ ...(await tour()), delay: 2 }, { width: 1280, height: 800, font: pageFont() });
+      const made = await filmOf({ ...(await tour()), delay: 2 }, 1280, 800);
       const blob = await make(made, { kind, signal: abort.signal, onProgress: (part) => setFilm({ part }) });
       setFilm({ url: URL.createObjectURL(blob), blob, ending: kind, took: (performance.now() - began) / 1000 });
     } catch (problem) {
       setFilm(null);
-      if (!abort.signal.aborted) toast.error(problem instanceof Error ? t(problem.message) : t("The video could not be made."));
+      if (!abort.signal.aborted) toast.error(explain(problem));
     }
   };
 
@@ -141,7 +136,7 @@ export function Places({ own }: { own: Own | null }) {
               ) : film ? (
                 <button type="button" className="button" onClick={() => stop.current?.abort()}>
                   <Square size={18} aria-hidden="true" />
-                  {t("Stop at {percent} %", { percent: Math.round(film.part * 100) })}
+                  {t("Cancel, {percent} % done", { percent: Math.round(film.part * 100) })}
                 </button>
               ) : (
                 <button type="button" className="button" onClick={() => void record()}>

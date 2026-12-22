@@ -98,7 +98,7 @@
 .map-name {
   display: -webkit-box;
   overflow: hidden;
-  margin: 7px -20px 0;
+  margin: 7px -14px 0;
   color: var(--ink);
   font-size: 15px;
   font-weight: 700;

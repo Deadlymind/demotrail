@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { toast, useDraft, useHistory } from "@/kit";
 import { clinicTrail } from "@/samples/clinic";
 import { thirstyTrail } from "@/samples/thirsty";
+import { explain, leftOut } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
 import { discard, draftKey, forgetEverything, keep, takeDown, takeIncoming, takeLegacy } from "./store";
 
@@ -20,11 +21,6 @@ type Saved = { id: string; trail: Trail };
 const keepingKey = "demotrail.keep";
 const blank = (): Trail => ({ ...fresh, title: "", screens: [] });
 const setAddress = (address: URL) => window.history.replaceState(window.history.state, "", address);
-
-export const explain = (problem: unknown): string => {
-  if (problem instanceof TrailError) return t(problem.message, problem.values);
-  return problem instanceof Error && problem.name === "QuotaExceededError" ? t("This device has no room left to save the tour.") : t("That did not work. Try again with another file.");
-};
 
 /** Tall pictures come from a phone. */
 function frameFor(screens: readonly Screen[]): Trail["frame"] {
@@ -248,9 +244,8 @@ export function useTour() {
     /** Screenshots go to the end of the tour. The first ones take the place of the sample. */
     addPictures: (files: readonly File[]) =>
       during(t("Reading the screenshots"), async () => {
-        const sorted = [...files].sort((one, other) => one.name.localeCompare(other.name, undefined, { numeric: true }));
-        if (sorted.length > limits.screens) throw new TrailError("Add up to 50 screens per tour.");
-        const added = await readScreens(sorted);
+        if (files.length > limits.screens) throw new TrailError("Add up to 50 screens per tour.");
+        const added = await readScreens(files, leftOut);
         if (untouched || !trail.screens.length) {
           show(addScreens({ ...(untouched ? blank() : trail), title: untouched || !trail.title ? t("My tour") : trail.title, frame: frameFor(added) }, added), null);
           return;

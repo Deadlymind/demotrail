@@ -83,14 +83,14 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
       <div ref={box} className="strip-box">
         <div className="strip-field" data-jumps={jumps.length > 0 || undefined} style={{ "--all": screens.length } as CSSProperties}>
           {jumps.length ? (
-          <svg className="strip-jumps" viewBox={`0 0 ${screens.length * 100} 40`} preserveAspectRatio="none" aria-hidden="true">
-            {jumps.map(({ from, to }) => {
-              const side = to > from ? 1 : -1;
-              const [x1, x2] = [from * 100 + 50 + side * 9, to * 100 + 50 - side * 9].map((x) => (rtl() ? screens.length * 100 - x : x));
-              const top = 38 - lift(from, to) * 1.3;
-              return <path key={`${from}>${to}`} data-back={to < from || undefined} d={`M${x1} 38C${x1} ${top} ${x2} ${top} ${x2} 38`} />;
-            })}
-          </svg>
+            <svg className="strip-jumps" viewBox={`0 0 ${screens.length * 100} 40`} preserveAspectRatio="none" aria-hidden="true">
+              {jumps.map(({ from, to }) => {
+                const side = to > from ? 1 : -1;
+                const [x1, x2] = [from * 100 + 50 + side * 9, to * 100 + 50 - side * 9].map((x) => (rtl() ? screens.length * 100 - x : x));
+                const top = 38 - lift(from, to) * 1.3;
+                return <path key={`${from}>${to}`} data-back={to < from || undefined} d={`M${x1} 38C${x1} ${top} ${x2} ${top} ${x2} 38`} />;
+              })}
+            </svg>
           ) : null}
           {jumps.map(({ from, to }) => (
             <i key={`${from}>${to}`} className="strip-arrow" aria-hidden="true" style={{ "--to": to, "--side": to > from ? -1 : 1 } as CSSProperties} />

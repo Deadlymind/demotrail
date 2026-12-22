@@ -1,7 +1,7 @@
 // How the player looks. The same rules style the tours on this site and go
 // into every exported file, so everything is named and kept to `.dt`.
 export const playerCss = `
-.dt{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;min-height:0;overflow:hidden;color:var(--dt-ink);background:var(--dt-paper);font-family:var(--dt-font,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif);font-size:16px;line-height:1.4;text-align:start}
+.dt{position:relative;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);height:100%;min-height:0;overflow:hidden;color:var(--dt-ink);background:var(--dt-paper);font-family:var(--dt-font,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif);font-size:16px;line-height:1.4;text-align:start}
 .dt *,.dt *::before,.dt *::after{box-sizing:border-box}
 .dt [hidden]{display:none!important}
 .dt p,.dt ol{margin:0;padding:0;list-style:none}
@@ -15,7 +15,7 @@ export const playerCss = `
 .dt-window{position:absolute;overflow:hidden;background:#fff}
 .dt-glass{position:absolute;inset:var(--dt-bar) 0 0;overflow:hidden;direction:ltr}
 .dt-bar{position:absolute;inset:0 0 auto;height:var(--dt-bar);display:none;align-items:center;gap:6px;padding:0 12px;background:#d5dff2}
-.dt-bar i{width:9px;height:9px;border-radius:50%;background:#93a5cc}
+.dt-bar i{flex:none;width:9px;height:9px;border-radius:50%;background:#93a5cc}
 .dt-bar b{flex:0 1 46%;height:58%;margin-inline-start:10px;border-radius:99px;background:#fff}
 .dt[data-frame=Browser] .dt-window{border:1px solid #93a5cc;border-radius:8px}
 .dt[data-frame=Browser] .dt-bar{display:flex}
@@ -66,7 +66,7 @@ export const playerCss = `
 .dt[data-look=bubble] .dt-title{font-size:20px;font-weight:800}
 
 .dt-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;font-weight:700;white-space:nowrap}
-.dt-reach{position:absolute;inset-inline-end:8px;min-height:44px}
+.dt-reach{position:absolute;min-height:44px}
 .dt .dt-reach{width:44px;padding:0;border-radius:6px;background:#fff;color:#0a1b3d;border:2px solid #0a1b3d}
 .dt-reach span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dt .dt-main{padding:0 24px;min-height:48px;border-radius:8px;background:var(--dt-accent);color:var(--dt-on-accent);font-weight:900;font-size:18px}
@@ -86,6 +86,7 @@ export const playerCss = `
 .dt[data-narrow] .dt-controls .dt-button:not(.dt-main){min-width:44px}
 .dt[data-narrow] .dt-controls .dt-button:not(.dt-main) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dt[data-narrow] .dt-title{font-size:21px}
+.dt[data-tiny] .dt-count,.dt[data-tiny] .dt-full{display:none}
 
 .dt-line{grid-row:1;padding:16px 20px 12px}
 .dt-track{position:relative;display:grid;grid-template-columns:repeat(var(--dt-all),minmax(0,1fr))}

@@ -141,6 +141,14 @@
   padding: 16px;
   border-radius: 14px;
 }
+/* A page captured from top to bottom keeps its width and scrolls. */
+.edit-stage[data-long] {
+  container-type: inline-size;
+  overflow: hidden auto;
+}
+.edit-stage[data-long] .edit-player.dt {
+  height: calc(min(100cqw - 34px, 720px) * var(--ratio) + 64px);
+}
 .edit-stage .dt-mark {
   cursor: grab;
   touch-action: none;
@@ -368,24 +376,27 @@
   font-size: 19px;
   font-weight: 800;
 }
+/* Side by side where the words are short, in two rows where a language needs more room. */
 .stop-tools {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   margin: 2px -10px 0;
 }
-.stop-tools button {
+.panel-parts .stop-tools button {
   display: grid;
+  flex: 1 0 66px;
   justify-items: center;
   align-content: center;
   gap: 5px;
+  min-width: max-content;
   min-height: 56px;
-  padding: 5px 1px 2px;
+  padding: 5px 4px 2px;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.1;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .stop-tools button:hover:not(:disabled) {
   background: var(--wash);
@@ -1026,13 +1037,13 @@
 .reel {
   display: grid;
   place-items: center;
-  height: min(340px, 42svh);
+  height: min(340px, 36svh);
   border-radius: 8px;
   background: var(--ground);
 }
 .reel > * {
   max-width: 100%;
-  max-height: min(340px, 42svh);
+  max-height: min(340px, 36svh);
   width: auto;
   height: auto;
   border-radius: 4px;
@@ -1211,6 +1222,12 @@
     height: max(300px, 47svh);
   }
   /* While markers are placed the picture has the whole width. The words are in the fields below it. */
+  .edit-stage[data-near] {
+    height: max(300px, 53svh);
+  }
+  .edit-stage[data-long] .edit-player.dt {
+    height: calc((100cqw - 18px) * var(--ratio) + 24px);
+  }
   .edit-stage:not([data-near]) {
     height: min(52svh, calc((100vw - 16px) * var(--ratio) + 24px));
   }
@@ -1248,7 +1265,7 @@
     height: auto;
   }
   .work[data-mode="map"] .map-room {
-    height: 56svh;
+    height: clamp(250px, 46svh, 420px);
   }
   .map-report {
     max-height: none;

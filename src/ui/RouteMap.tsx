@@ -139,7 +139,7 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
           <span
             className="map-handle"
             title={t("Drag to another stop to connect the two")}
-            style={{ left: plan.stops[selected].x + ((rtl() ? -1 : 1) * plateW) / 2, top: plan.stops[selected].y + plateH / 2 }}
+            style={{ left: plan.stops[selected].x + ((rtl() ? -1 : 1) * plateW) / 2, top: plan.stops[selected].y + plateH / 2 - 9 }}
             onPointerDown={(event) => {
               event.preventDefault();
               event.currentTarget.setPointerCapture(event.pointerId);

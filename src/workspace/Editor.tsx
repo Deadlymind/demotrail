@@ -8,6 +8,7 @@ import { type Command, fileName, isWriting, printed, save, toast, useCommands, u
 import { chooseFiles, pictureTypes } from "@/ui/choose";
 import { Toggle } from "@/ui/fields";
 import { Popover } from "@/ui/Popover";
+import { explain } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
 import { CoverStage } from "./CoverStage";
 import { EditStage } from "./EditStage";
@@ -19,7 +20,7 @@ import { PlayDialog } from "./PlayDialog";
 import { StopPanel } from "./StopPanel";
 import { Strip } from "./Strip";
 import { ToursDialog } from "./ToursDialog";
-import { explain, type Mode, type Tour, useTour } from "./useTour";
+import { type Mode, type Tour, useTour } from "./useTour";
 import "./workspace.css";
 
 type Open = "play" | "tours" | Format | null;

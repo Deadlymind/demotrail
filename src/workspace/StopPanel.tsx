@@ -117,7 +117,7 @@ export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind;
           <ImageUp size={21} aria-hidden="true" />
           {t("Replace")}
         </button>
-        <button type="button" title={t("Duplicate screen")} disabled={count >= limits.screens} onClick={tour.duplicate}>
+        <button type="button" title={count >= limits.screens ? t("Add up to 50 screens per tour.") : t("Duplicate screen")} disabled={count >= limits.screens} onClick={tour.duplicate}>
           <CopyPlus size={21} aria-hidden="true" />
           {t("Duplicate")}
         </button>
@@ -208,6 +208,7 @@ export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind;
             type="button"
             className="button"
             disabled={covers.length >= limits.covers}
+            title={covers.length >= limits.covers ? t("Each stop can have up to 30 covers.") : undefined}
             onClick={() => {
               tour.setMode("cover");
               tour.addCover({ x: 40, y: 45, w: 20, h: 6, kind });

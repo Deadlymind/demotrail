@@ -12,9 +12,10 @@ import { copy, fileName, readableSize, save, SendMenu, toast } from "@/kit";
 import { Dialog } from "@/ui/Dialog";
 import { Choice, Range } from "@/ui/fields";
 import { nameOf } from "@/ui/RouteMap";
+import { explain } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
 import { filmOf, finished, pageFile, stillOf, tourName } from "./out";
-import { explain, type Tour } from "./useTour";
+import type { Tour } from "./useTour";
 
 export type Format = "html" | "site" | "video" | "picture" | "project";
 
@@ -228,7 +229,7 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
         <label className="scrub">
           <span className="unseen">{t("Moment")}</span>
           <input type="range" min={0} max={reel?.seconds ?? 1} step={0.05} value={Math.min(time, reel?.seconds ?? 1)} disabled={!reel || isBusy} style={{ "--part": `${(Math.min(time, reel?.seconds ?? 1) / (reel?.seconds ?? 1)) * 100}%` } as React.CSSProperties} onChange={(event) => setTime(Number(event.currentTarget.value))} />
-          <span>{reel ? t("{seconds} seconds", { seconds: clock(reel.seconds) }) : ""}</span>
+          <span>{reel ? t("{seconds} seconds long", { seconds: clock(reel.seconds) }) : ""}</span>
         </label>
       )}
       <fieldset className="plain" disabled={isBusy}>
@@ -257,7 +258,7 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
             <progress value={part} max={1} aria-label={t("Making the video")} />
             <button type="button" className="button" onClick={() => stop.current?.abort()}>
               <Square size={18} aria-hidden="true" />
-              {t("Stop at {percent} %", { percent: Math.round(part * 100) })}
+              {t("Cancel, {percent} % done", { percent: Math.round(part * 100) })}
             </button>
           </div>
         ) : (

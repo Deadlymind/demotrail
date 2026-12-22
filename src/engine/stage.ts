@@ -6,6 +6,7 @@ export type Box = { left: number; top: number; right: number; bottom: number };
 export type Side = "right" | "left" | "bottom" | "top" | "none";
 export type Point = { x: number; y: number };
 export type View = Point & { scale: number };
+export type Size = { w: number; h: number };
 export type Stand = { left: number; top: number; side: Side; tip: number };
 
 export type Scene = {
@@ -59,6 +60,10 @@ export function makeStage() {
     return { x: along(width, picture.w * scale, x), y: along(height, picture.h * scale, y), scale };
   }
 
+  /** A page captured from top to bottom. Even the longest phone is not that much higher than wide. */
+  const isLong = ({ w, h }: Size) => h / w > 2.4;
+  const isAlike = (a: Size, b: Size) => Math.abs(a.h / a.w - b.h / b.w) < 0.02;
+
   const between = (a: View, b: View, part: number): View => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part, scale: a.scale + (b.scale - a.scale) * part });
 
   /** A hand does not move in straight lines: the pointer takes a slight bend. */
@@ -107,7 +112,7 @@ export function makeStage() {
 
   const isNarrow = (width: number, unit = 1) => width < 640 * unit;
   /** The most room a sign may take in its line of reading. */
-  const signRoom = (width: number, look: string, unit = 1) => (isNarrow(width, unit) ? width : look === "subtitles" ? Math.min(760 * unit, width - 48 * unit) : Math.min(360 * unit, width * 0.42));
+  const signRoom = (width: number, look: string, unit = 1) => (isNarrow(width, unit) ? width : look === "subtitles" ? Math.min(760 * unit, width - 48 * unit) : Math.min(360 * unit, width * 0.4));
 
   /** Puts window, camera and sign in their places. */
   function arrange({ width, height, stop, look, frame, zoom, signW, signH, whole = false, unit = 1 }: Scene): Layout {
@@ -120,12 +125,16 @@ export function makeStage() {
     const roomW = width - 2 * edge;
     const roomH = Math.max(120 * unit, height - below - bar - 2 * edge);
     const fit = Math.min(roomW / stop.w, roomH / stop.h);
-    // On a phone a whole desktop picture would be a stamp. The window shows
-    // the part around the marker instead, and a button shows the rest.
+    // On a phone a whole desktop picture would be a stamp, and a long page
+    // would be a thread on any screen. The window shows the part around the
+    // marker instead, and a button shows the rest.
+    const long = isLong(stop);
+    const page = Math.min(roomW, roomH * (frame === "Phone" ? 0.49 : 1.6), Math.max(stop.w, 480) * unit) / stop.w;
+    const wanted = narrow ? Math.max(roomW / stop.w, roomH / stop.h) : long ? page : fit;
     const count = stop.spots.length;
     const span = (list: readonly number[]) => (Math.max(...list) - Math.min(...list)) / 100;
-    const together = count > 1 ? Math.min((roomW - 70 * unit) / (span(stop.spots.map((spot) => spot.x)) * stop.w + 1), (roomH - 70 * unit) / (span(stop.spots.map((spot) => spot.y)) * stop.h + 1)) : fit * 2.6;
-    const near = narrow ? clamp(Math.max(roomW / stop.w, roomH / stop.h), fit, Math.max(fit, Math.min(fit * 2.6, together))) : fit;
+    const together = count > 1 ? Math.min((roomW - 70 * unit) / (span(stop.spots.map((spot) => spot.x)) * stop.w + 1), (roomH - 70 * unit) / (span(stop.spots.map((spot) => spot.y)) * stop.h + 1)) : Number.POSITIVE_INFINITY;
+    const near = clamp(wanted, fit, Math.max(fit, Math.min(long ? wanted : fit * 2.6, together)));
     const cropped = near > fit * 1.08;
     const isWhole = whole && cropped;
     const base = isWhole ? fit : near;
@@ -133,10 +142,11 @@ export function makeStage() {
     const h = Math.min(roomH, stop.h * base);
     const left = (width - w) / 2;
     const top = narrow ? bar + edge : (height - bar - h) / 2 + bar;
-    const middle = count ? { x: stop.spots.reduce((sum, spot) => sum + spot.x, 0) / count, y: stop.spots.reduce((sum, spot) => sum + spot.y, 0) / count } : { x: 50, y: 50 };
+    const middle = count ? { x: stop.spots.reduce((sum, spot) => sum + spot.x, 0) / count, y: stop.spots.reduce((sum, spot) => sum + spot.y, 0) / count } : { x: 50, y: long ? 0 : 50 };
     // Several markers have to be seen together, so the camera stays back. On a
     // phone the part around the marker is close already and comes no closer.
-    const to = camera(w, h, stop, count === 1 && !isWhole ? Math.max(base, fit * zoom) : base, middle.x / 100, middle.y / 100);
+    const closer = count !== 1 || isWhole ? base : narrow ? Math.max(base, fit * zoom) : base * zoom;
+    const to = camera(w, h, stop, closer, middle.x / 100, middle.y / 100);
     const points = stop.spots.map((spot) => ({ x: left + to.x + (spot.x / 100) * stop.w * to.scale, y: top + to.y + (spot.y / 100) * stop.h * to.scale }));
     const box = { left, top, right: left + w, bottom: top + h };
     let stand: Stand | null = null;
@@ -144,6 +154,16 @@ export function makeStage() {
     else if (signH && look === "subtitles") stand = { left: (width - signW) / 2, top: Math.min(height - signH - 12 * unit, top + h - signH - 24 * unit), side: "none", tip: 0 };
     else if (signH) stand = place({ left: 8 * unit, top: 8 * unit, right: width - 8 * unit, bottom: height - 8 * unit }, box, points, signW, signH, 52 * unit);
     return { ...box, w, h, bar, edge, narrow, cropped, to, points, stand, signW, signH };
+  }
+
+  /**
+   * Where the camera sets out for the next stop: from where it is, when the new
+   * picture has the shape of the last one. Otherwise it begins with the whole
+   * window, and on a long page at the top, so that the page scrolls to its marker.
+   */
+  function depart(last: (Size & { view: View }) | null, stop: Size, { w, h, to }: Pick<Layout, "w" | "h" | "to">): View {
+    if (last && isAlike(last, stop)) return { ...last.view, scale: (last.view.scale * last.w) / stop.w };
+    return isLong(stop) ? camera(w, h, stop, to.scale, 0.5, 0) : camera(w, h, stop, Math.max(w / stop.w, h / stop.h), 0.5, 0.5);
   }
 
   type Corner = [x: number, y: number];
@@ -255,7 +275,7 @@ export function makeStage() {
     return light(background) / light(dark) > 1.05 / light(background) ? dark : "#ffffff";
   }
 
-  return { clamp, ease, camera, between, travel, place, signRoom, arrange, outline, moment, passage, pace, ink };
+  return { clamp, ease, camera, isLong, isAlike, between, travel, place, signRoom, arrange, depart, outline, moment, passage, pace, ink };
 }
 export type Stage = ReturnType<typeof makeStage>;
-export const { ease, camera, between, travel, place, signRoom, arrange, outline, moment, passage, pace, ink } = makeStage();
+export const { ease, camera, isLong, isAlike, between, travel, place, signRoom, arrange, depart, outline, moment, passage, pace, ink } = makeStage();

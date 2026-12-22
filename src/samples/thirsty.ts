@@ -90,9 +90,9 @@ export function thirstyTrail(): Trail {
     title: t("Follow the signs"),
     screens: [
       stop("today", today(), t("Follow the marker"), t("This is a tour of a made-up plant app. Click the marker and it takes you to the next picture."), [spot(604, 500)], t("Wait until somebody asks why the basil hangs its head."), [], 1),
-      stop("thirsty", thirsty(), t("The pointer leads"), t("It travels from marker to marker and the picture comes closer, so nobody has to search."), [spot(830, 542)], t("Click it yourself. The change is worth seeing."), [], 1.5),
-      stop("better", better(), t("One thing at a time"), t("Two short sentences are plenty. When the tour plays by itself, longer texts stay longer."), [spot(900, 648)]),
-      stop("sitter", sitter(), t("Cover what is private"), t("Nora's phone number and the hiding place of the key were here. The cover becomes part of the picture, so nobody can take it off."), [spot(890, 627)], t("The key really is under the third pot. Do not say it out loud."), [cover(676, 456, 236, 38), cover(676, 514, 290, 38)], 1),
+      stop("thirsty", thirsty(), t("The pointer leads"), t("It travels from marker to marker and the picture comes closer, so nobody has to search."), [spot(830, 584)], t("Click it yourself. The change is worth seeing."), [], 1.5),
+      stop("better", better(), t("One thing at a time"), t("Two short sentences are plenty. When the tour plays by itself, longer texts stay longer."), [spot(900, 690)]),
+      stop("sitter", sitter(), t("Cover what is private"), t("Nora's phone number and the hiding place of the key were here. The cover becomes part of the picture, so nobody can take it off."), [spot(890, 666)], t("The key really is under the third pot. Do not say it out loud."), [cover(676, 456, 236, 38), cover(676, 514, 290, 38)], 1),
       stop("holiday", holiday(), t("That was the whole tour"), t("Five pictures, four markers and a sentence or two at each stop. Yours starts with your screenshots."), []),
     ],
   };

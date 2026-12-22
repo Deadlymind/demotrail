@@ -64,9 +64,13 @@ export async function readPicture(file: Blob): Promise<string> {
   if (file.size > limits.picture) throw new TrailError("Choose pictures under 16 MB each.");
   const url = URL.createObjectURL(file);
   try {
-    const image = await loadImage(url);
-    const scale = Math.min(1, 2400 / image.naturalWidth, 4800 / image.naturalHeight);
-    const [element, pen] = canvas(image.naturalWidth * scale, image.naturalHeight * scale);
+    const image = await loadImage(url).catch(() => {
+      throw new TrailError("Could not open that image.");
+    });
+    // Large enough for a sharp close-up, small enough for the memory of a phone.
+    const { naturalWidth: w, naturalHeight: h } = image;
+    const scale = Math.min(1, 2400 / w, 8000 / h, Math.sqrt(14_000_000 / (w * h)));
+    const [element, pen] = canvas(w * scale, h * scale);
     // JPEG knows no holes: what is see-through becomes white, as it would on a page.
     pen.fillStyle = "#ffffff";
     pen.fillRect(0, 0, element.width, element.height);
@@ -91,10 +95,23 @@ export function titleOf(name: string, numbered = false): string {
   return /^(image|img|screenshot|screen shot|bildschirmfoto|capture|clipboard|unbenannt|untitled)?[\s\d.:,()-]*(at|um|à)?[\s\d.:,()-]*(am|pm)?$/i.test(plain) ? "" : plain;
 }
 
-export async function readScreens(files: readonly File[]): Promise<Screen[]> {
+/**
+ * Reads pictures in the order of their names. A broken one does not hold up
+ * the others: `onBroken` hears its name.
+ */
+export async function readScreens(files: readonly File[], onBroken: (name: string) => void): Promise<Screen[]> {
   const list: Screen[] = [];
+  const problems: { name: string; problem: unknown }[] = [];
   const numbered = files.length > 1 && files.every((file) => /^\d{1,3}\D/.test(file.name));
-  for (const file of files) list.push(newScreen(await readPicture(file), titleOf(file.name, numbered)));
+  for (const file of [...files].sort((one, other) => one.name.localeCompare(other.name, undefined, { numeric: true }))) {
+    try {
+      list.push(newScreen(await readPicture(file), titleOf(file.name, numbered)));
+    } catch (problem) {
+      problems.push({ name: file.name, problem });
+    }
+  }
+  if (!list.length && problems.length) throw problems[0].problem;
+  for (const { name } of problems) onBroken(name);
   return list;
 }
 

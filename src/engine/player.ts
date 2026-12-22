@@ -1,4 +1,4 @@
-import type { Layout, Point, Stage, View } from "./stage";
+import type { Layout, Point, Size, Stage, View } from "./stage";
 import type { Ways } from "./ways";
 
 // The player: the picture, the markers, the travelling pointer and the signs.
@@ -143,6 +143,9 @@ export function makePlayer(stage: Stage, ways: Ways) {
     /** Where camera and pointer are right now, so an interrupted way goes on from there. */
     let view: View | null = null;
     let hand: Point | null = null;
+    /** The size of the picture that view belongs to, and the place of the picture that is going away. */
+    let shown: Size | null = null;
+    let leaving: (Size & { left: number; top: number }) | null = null;
 
     root.classList.add("dt");
     root.replaceChildren();
@@ -205,6 +208,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
     /** Measures the sign and puts everything in its place. */
     function arrange(): Layout {
       root.toggleAttribute("data-narrow", stage.signRoom(width, show.look) === width);
+      root.toggleAttribute("data-tiny", width < 330);
       const most = stage.signRoom(width, show.look);
       sign.style.maxWidth = `${most}px`;
       sign.style.width = most === width ? `${width}px` : "";
@@ -213,6 +217,8 @@ export function makePlayer(stage: Stage, ways: Ways) {
       const { left, top, w, h, bar: high, edge } = plan;
       reach.hidden = !plan.cropped || !!options.whole;
       reach.style.top = `${top + h - 52}px`;
+      // On the picture, or beside it when it is too slim to carry a button.
+      reach.style.insetInlineEnd = `${Math.max(4, w < 200 ? left - 56 : left + 8)}px`;
       windowBox.style.cssText = `left:${left - edge}px;top:${top - high - edge}px;width:${w + 2 * edge}px;height:${h + high + 2 * edge}px;--dt-bar:${high}px;--dt-edge:${edge}px`;
       return plan;
     }
@@ -224,6 +230,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       const { left, top, w, h, to, points, stand, signW, signH } = layout;
       const now = from ? stage.between(from, to, part.camera) : to;
       view = now;
+      shown = stop;
       const put = (image: HTMLImageElement, size: { w: number; h: number }) => {
         image.style.width = `${size.w}px`;
         image.style.height = `${size.h}px`;
@@ -231,11 +238,13 @@ export function makePlayer(stage: Stage, ways: Ways) {
       };
       put(picture, stop);
       picture.style.opacity = String(old.hidden ? 1 : part.swap);
-      if (!old.hidden) {
-        // The picture that is leaving fills the same place as the new one.
-        old.style.width = `${stop.w}px`;
-        old.style.height = `${stop.h}px`;
-        old.style.transform = picture.style.transform;
+      if (!old.hidden && leaving) {
+        // A picture of the same shape moves along with the new one. Any other stays where it was.
+        if (stage.isAlike(leaving, stop)) {
+          old.style.width = `${stop.w}px`;
+          old.style.height = `${stop.h}px`;
+          old.style.transform = picture.style.transform;
+        } else old.style.translate = `${leaving.left - left}px ${leaving.top - top}px`;
         if (part.swap === 1) old.hidden = true;
       }
       const live = stop.spots.map((spot) => ({ x: left + now.x + (spot.x / 100) * stop.w * now.scale, y: top + now.y + (spot.y / 100) * stop.h * now.scale }));
@@ -256,7 +265,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
         const aim = { x: target.x + 5, y: target.y + 6 };
         hand = stage.travel(start.x, start.y, aim.x, aim.y, part.pointer);
         const press = part.mark > 0 && part.mark < 1 ? 0.86 : 1;
-        pointer.style.cssText = `transform:translate(${hand.x - 3}px,${hand.y - 2.5}px) scale(${press});opacity:${from || hold ? 1 : part.pointer}`;
+        pointer.style.cssText = `transform:translate(${hand.x - 3}px,${hand.y - 2.5}px) scale(${press});opacity:${hold ? 1 : part.pointer}`;
       } else {
         hand = null;
         pointer.style.opacity = "0";
@@ -302,11 +311,13 @@ export function makePlayer(stage: Stage, ways: Ways) {
     function run() {
       end();
       if (!width) return;
-      const from = view;
+      const last = view && shown ? { view, w: shown.w, h: shown.h } : null;
       const hold = hand;
       layout = arrange();
       shape();
       if (calm.matches) return settle();
+      const stop = show.stops[at];
+      const from = last || stage.isLong(stop) ? stage.depart(last, stop, layout) : null;
       const start = win.performance.now();
       const step = (now: number) => {
         const time = now - start;
@@ -396,7 +407,10 @@ export function makePlayer(stage: Stage, ways: Ways) {
       if (picture.src !== stop.src) {
         if (moving && picture.src) {
           old.src = picture.src;
-          old.hidden = false;
+          old.style.cssText = picture.style.cssText;
+          old.style.opacity = "1";
+          leaving = shown && layout ? { w: shown.w, h: shown.h, left: layout.left, top: layout.top } : null;
+          old.hidden = !leaving;
         }
         picture.src = stop.src;
       }

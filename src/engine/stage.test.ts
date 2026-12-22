@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, camera, ease, ink, makeStage, moment, outline, pace, passage, place, signRoom, travel } from "./stage";
+import { arrange, camera, depart, ease, ink, isLong, makeStage, moment, outline, pace, passage, place, signRoom, travel } from "./stage";
 
 const stop = { w: 1200, h: 750, spots: [{ x: 90, y: 50 }] };
 const scene = { width: 1000, height: 600, stop, look: "signpost", frame: "Browser", zoom: 1.4, signW: 300, signH: 160 };
@@ -51,6 +51,53 @@ describe("the sign", () => {
   });
   it("is a closed shape in every look and on every side", () => {
     for (const look of ["signpost", "callout", "bubble", "subtitles"]) for (const side of ["none", "left", "right", "top", "bottom"] as const) expect(outline(look, side, 200, 100, 50).shape).toMatch(/^M[-\d. ]+Q.*Z$/);
+  });
+});
+
+describe("a long page", () => {
+  const page = { w: 900, h: 4200, spots: [{ x: 50, y: 70 }] };
+  it("is shown in its width around the marker, not as a thread", () => {
+    expect(isLong(page) && !isLong(stop) && !isLong({ w: 1170, h: 2532 })).toBe(true);
+    const layout = arrange({ ...scene, stop: page, zoom: 1 });
+    expect(layout.cropped).toBe(true);
+    expect(layout.w).toBeGreaterThan(800);
+    expect(layout.points[0].y).toBeGreaterThan(layout.top);
+    expect(layout.points[0].y).toBeLessThan(layout.bottom);
+    // The button for the whole picture still shows all of it.
+    const whole = arrange({ ...scene, stop: page, zoom: 1, whole: true });
+    expect(whole.h).toBeCloseTo(whole.w * (4200 / 900), 0);
+    expect(whole.h).toBeLessThanOrEqual(scene.height);
+  });
+  it("fills the screen of a phone, and a phone frame keeps the shape of a phone", () => {
+    expect(arrange({ ...scene, width: 390, height: 640, signW: 390, stop: page }).w).toBeGreaterThan(380);
+    const framed = arrange({ ...scene, frame: "Phone", stop: page });
+    expect(framed.w / framed.h).toBeLessThan(0.6);
+  });
+  it("stays far enough away to show several markers", () => {
+    const { points, top, bottom } = arrange({ ...scene, stop: { ...page, spots: [{ x: 40, y: 20 }, { x: 60, y: 60 }] } });
+    for (const { y } of points) expect(y > top && y < bottom).toBe(true);
+  });
+  it("starts at its top and moves to the marker", () => {
+    const layout = arrange({ ...scene, stop: page });
+    const from = depart({ view: { x: 0, y: 0, scale: 1 }, w: 1200, h: 750 }, page, layout);
+    expect(from.y).toBe(0);
+    expect(from.scale).toBe(layout.to.scale);
+    expect(layout.to.y).toBeLessThan(-1000);
+  });
+});
+
+describe("the camera between two pictures", () => {
+  const { w, h, to } = arrange(scene);
+  it("goes on from where it was, also when the next picture has twice the pixels", () => {
+    const view = { x: -20, y: -10, scale: 0.8 };
+    expect(depart({ view, w: 1200, h: 750 }, stop, { w, h, to })).toEqual(view);
+    expect(depart({ view, w: 600, h: 375 }, stop, { w, h, to })).toEqual({ ...view, scale: 0.4 });
+  });
+  it("begins with a full window when the shape is another one", () => {
+    const from = depart({ view: { x: -300, y: -900, scale: 2 }, w: 390, h: 844 }, stop, { w, h, to });
+    expect(from.x).toBeLessThanOrEqual(0);
+    expect(from.x + stop.w * from.scale).toBeGreaterThanOrEqual(w - 0.01);
+    expect(from.y + stop.h * from.scale).toBeGreaterThanOrEqual(h - 0.01);
   });
 });
 

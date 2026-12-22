@@ -1,6 +1,7 @@
 "use client";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { type Size, sizeOf } from "@/engine/pictures";
+import { isLong } from "@/engine/stage";
 import { type Cover, type CoverKind, clamp, fitCover } from "@/engine/trail";
 import { t } from "@/i18n";
 import { CoverBox } from "@/ui/CoverBox";
@@ -60,7 +61,15 @@ export function CoverStage({ tour, kind }: { tour: Tour; kind: CoverKind }) {
 
   // A long page is shown in its full width and scrolls. Everything else fits.
   const fit = space && size ? Math.min(space.w / size.w, space.h / size.h) : 0;
-  const scale = space && size && size.h / size.w > 2.4 ? Math.max(fit, Math.min(space.w, 720) / size.w) : fit;
+  const scale = space && size && isLong(size) ? Math.max(fit, Math.min(space.w, 720) / size.w) : fit;
+  const height = screen?.covers[chosen]?.y;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a cover that is being dragged must not move the page under it
+  useEffect(() => {
+    const box = room.current;
+    if (!box || height === undefined || !scale) return;
+    const y = (height / 100) * box.scrollHeight;
+    if (y < box.scrollTop || y > box.scrollTop + box.clientHeight - 40) box.scrollTop = y - box.clientHeight / 2;
+  }, [chosen, tour.at, !scale]);
   return (
     <div ref={room} className="cover-stage" data-preview="">
       {screen && size && scale ? (

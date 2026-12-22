@@ -4,16 +4,18 @@ import { toShow } from "@/engine/pictures";
 import type { Player, Show } from "@/engine/player";
 import { playerCss } from "@/engine/player-css";
 import { player } from "@/engine/run";
+import { isLong } from "@/engine/stage";
 import { onPicture } from "@/engine/trail";
 import { goal } from "@/engine/ways";
 import { rtl, t } from "@/i18n";
 import { toast } from "@/kit";
 import { nameOf } from "@/ui/RouteMap";
+import { explain } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
 import { playerWords } from "@/words";
-import { explain, type Tour } from "./useTour";
+import type { Tour } from "./useTour";
 
-type Grip = { pin: number; id: number; x: number; y: number; from: { x: number; y: number }; per: { x: number; y: number }; moved: boolean };
+type Grip = { pin: number; id: number; x: number; y: number; scrolled: number; from: { x: number; y: number }; per: { x: number; y: number }; moved: boolean };
 
 /**
  * The stop as visitors see it, with markers that can be moved. It is the real
@@ -23,6 +25,7 @@ type Grip = { pin: number; id: number; x: number; y: number; from: { x: number; 
 export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; onWords: (field: "title" | "note" | "label") => void }) {
   const { trail, at, pin, screen } = tour;
   const lang = useLocale();
+  const room = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const run = useRef<{ player: Player; lang: string; near: boolean } | null>(null);
   const grip = useRef<Grip | null>(null);
@@ -83,17 +86,23 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
     const [here, there] = [stage.locate(x, y, true), stage.locate(x + 100, y + 100, true)];
     if (!place || !here || !there) return;
     // The camera may follow the marker, so the scale is taken once and kept.
-    grip.current = { pin: index, id: event.pointerId, x, y, from: index >= 0 ? screen.spots[index] : place, per: { x: (there.x - here.x) / 100, y: (there.y - here.y) / 100 }, moved: false };
+    grip.current = { pin: index, id: event.pointerId, x, y, scrolled: event.currentTarget.scrollTop, from: index >= 0 ? screen.spots[index] : place, per: { x: (there.x - here.x) / 100, y: (there.y - here.y) / 100 }, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
     if (index >= 0) {
       wantsFocus.current = true;
       tour.select(at, { pin: index });
     }
   };
-  const move = (event: PointerEvent) => {
+  const move = (event: PointerEvent<HTMLDivElement>) => {
     const held = grip.current;
     if (!held || held.id !== event.pointerId) return;
-    const [dx, dy] = [event.clientX - held.x, event.clientY - held.y];
+    const box = event.currentTarget;
+    if (held.moved && held.pin >= 0) {
+      // Near the edge a long page moves on under the marker.
+      const { top, bottom } = box.getBoundingClientRect();
+      box.scrollTop += event.clientY > bottom - 30 ? 16 : event.clientY < top + 30 ? -16 : 0;
+    }
+    const [dx, dy] = [event.clientX - held.x, event.clientY - held.y + box.scrollTop - held.scrolled];
     if (!held.moved && Math.hypot(dx, dy) < 5) return;
     held.moved = true;
     if (held.pin >= 0) tour.editSpot(held.pin, onPicture(held.from.x + dx * held.per.x, held.from.y + dy * held.per.y), "drag");
@@ -143,10 +152,20 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
   };
 
   const stop = show?.stops[at];
+  // A page captured from top to bottom keeps its width here and scrolls to the marker that is chosen.
+  const long = !!stop && !near && isLong(stop);
+  const height = screen?.spots[Math.max(pin, 0)]?.y ?? 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another stop or marker can be at the same height
+  useEffect(() => {
+    const box = room.current;
+    if (!box || !long || grip.current) return;
+    const y = (height / 100) * box.scrollHeight;
+    if (y < box.scrollTop + 24 || y > box.scrollTop + box.clientHeight - 24) box.scrollTop = y - box.clientHeight / 2;
+  }, [long, at, pin, height]);
   const style = { "--ratio": stop ? stop.h / stop.w : 0.6, "--dt-font": trail.letters ? "var(--type)" : undefined } as CSSProperties;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a pad for the pointer; from the keyboard, the markers in it and the panel do the same
-    <div className="edit-stage" style={style} data-preview="" data-ready={ready || undefined} data-near={near || undefined} onPointerDownCapture={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={click} onDoubleClick={follow} onKeyDownCapture={press}>
+    <div ref={room} className="edit-stage" style={style} data-preview="" data-ready={ready || undefined} data-near={near || undefined} data-long={long || undefined} onPointerDownCapture={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={click} onDoubleClick={follow} onKeyDownCapture={press}>
       <style href="dt-player" precedence="default">
         {playerCss}
       </style>

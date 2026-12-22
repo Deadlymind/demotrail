@@ -9,10 +9,10 @@ import type { Trail } from "@/engine/trail";
 import { locale, t } from "@/i18n";
 import { toast } from "@/kit";
 import { nameOf } from "@/ui/RouteMap";
+import { explain } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
 import { playerWords } from "@/words";
 import { finished, tourName } from "./out";
-import { explain } from "./useTour";
 
 /** The notes of the stop that is on, what comes next, and how long it has been. */
 function Notes({ trail, state, since }: { trail: Trail; state: PlayerState | null; since: number }) {

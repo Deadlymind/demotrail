@@ -923,7 +923,7 @@ test("the map follows the chosen stop, also from right to left", async ({ page }
     await open(page, `/editor/?lang=${lang}`);
     await page.locator(".bar-tour > .icon").click();
     await page.locator(".shelf-open").last().click();
-    await expect(page.locator(".strip li:not(.strip-add)")).toHaveCount(9);
+    await expect(page.locator(".strip-name[data-user-content]")).toHaveCount(9);
     await page.locator(".modes input").nth(2).click();
     await expect(page.locator(".map-stop")).toHaveCount(9);
     // It begins with the stop that was being worked on, whatever size the map takes.

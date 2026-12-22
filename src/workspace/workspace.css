@@ -69,6 +69,10 @@
 .modes span > svg {
   margin-top: -3px;
 }
+/* Without a picture there is nothing to switch. */
+.work[data-empty]:not([aria-busy]) .modes {
+  opacity: 0.45;
+}
 .modes em {
   display: grid;
   place-items: center;

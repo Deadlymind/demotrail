@@ -2,18 +2,15 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
-import { readKey, toast } from "@/kit";
+import { toast } from "@/kit";
 import { useLocale } from "@/use-locale";
-import { draftKey, forgetEverything, shelf } from "@/workspace/store";
+import { count, forgetEverything } from "@/workspace/store";
 
 /** Says what is kept on this device, and removes it. */
 function Clear() {
-  const [count, setCount] = useState<number | null>(null);
+  const [found, setFound] = useState<number | null>(null);
   const [sure, setSure] = useState(false);
-  const look = async () => {
-    const draft = await readKey(draftKey).catch(() => undefined);
-    setCount((await shelf()).length + (draft ? 1 : 0));
-  };
+  const look = async () => setFound(await count());
   // biome-ignore lint/correctness/useExhaustiveDependencies: looks once when the page opens
   useEffect(() => {
     void look();
@@ -34,8 +31,8 @@ function Clear() {
   };
   return (
     <div className="clear">
-      <p aria-live="polite">{count === null ? t("Looking for saved tours") : count ? plural(count, "{count} tour is saved on this device.", "{count} tours are saved on this device.") : t("No tour is saved on this device.")}</p>
-      <button type="button" className="button" disabled={!count} onClick={() => void clear()} onBlur={() => setSure(false)}>
+      <p aria-live="polite">{found === null ? t("Looking for saved tours") : found ? plural(found, "{count} tour is saved on this device.", "{count} tours are saved on this device.") : t("No tour is saved on this device.")}</p>
+      <button type="button" className="button" disabled={!found} onClick={() => void clear()} onBlur={() => setSure(false)}>
         <Trash2 size={20} aria-hidden="true" />
         {sure ? t("Yes, delete them for good") : t("Clear saved work")}
       </button>

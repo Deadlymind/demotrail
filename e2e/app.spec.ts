@@ -225,6 +225,57 @@ test("closing the tab loses nothing, and forgetting is real", async ({ page }) =
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Follow the marker");
 });
 
+test("nothing gets lost between the draft, the shelf and slow work", async ({ page }) => {
+  await open(page);
+  const name = page.getByLabel("Tour title");
+  const tours = page.getByRole("button", { name: "Tours" });
+  const mine = page.getByRole("dialog").locator("li", { hasText: "Mine" });
+  await name.fill("Mine");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  // Another tour was begun and the tab closed: the last one is open again, and it is listed only while it is not.
+  await tours.click();
+  await page.getByRole("button", { name: "New tour" }).click();
+  await expect(page.getByRole("heading", { name: "Where does your tour begin?" })).toBeVisible();
+  await tours.click();
+  await expect(mine).toHaveCount(1);
+  await open(page);
+  await expect(name).toHaveValue("Mine");
+  await tours.click();
+  await expect(page.getByRole("heading", { name: "On this device" })).toBeVisible();
+  await expect(mine).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // What is typed while screenshots are being read stays, and so do the screenshots.
+  const large = png(2000, 1500, (x, y) => [x % 256, y % 256, 120, 255], "large.png");
+  await page.locator("input[type=file]").setInputFiles(Array.from({ length: 6 }, (_, number) => ({ ...large, name: `${number + 1} large.png` })));
+  await name.fill("Mine, and longer");
+  await expect(page.locator(".strip li")).toHaveCount(12, { timeout: 30_000 });
+  await expect(name).toHaveValue("Mine, and longer");
+  await tours.click();
+  await page.getByRole("button", { name: /The plant clinic/ }).click();
+  await expect(page.locator(".strip li")).toHaveCount(10);
+  await tours.click();
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText("Mine, and longer");
+  await expect(mine).toContainText("11 stops");
+  // Deleted for good: it does not come back with the next visit either.
+  await mine.getByRole("button", { name: "Delete", exact: true }).click();
+  await mine.getByRole("button", { name: "Delete it for good" }).click();
+  await expect(mine).toHaveCount(0);
+  await open(page);
+  await expect(name).toHaveValue("Follow the signs");
+  // Neither does a tour that was emptied stop by stop.
+  await name.fill("Emptied");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  for (let left = 5; left > 0; left -= 1) {
+    await expect(page.locator(".strip li")).toHaveCount(left + 1);
+    await page.locator(".stop-tools").getByRole("button", { name: "Delete" }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Where does your tour begin?" })).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.goto("/privacy/");
+  await expect(page.getByText("No tour is saved on this device.")).toBeVisible();
+});
+
 test("a draft of the first version moves over", async ({ page }) => {
   await page.goto("/privacy/");
   await page.evaluate(
@@ -569,7 +620,7 @@ test("a long text, twelve choices and forty stops stay usable", async ({ page })
   await open(page);
   for (let count = 0; count < 11; count += 1) await page.locator("body").press("n");
   await expect(page.locator(markers)).toHaveCount(12);
-  await page.getByLabel("Text", { exact: true }).fill("Water the basil, then look at the leaves. ".repeat(30));
+  await page.locator("#stop-note").fill("Water the basil, then look at the leaves. ".repeat(30));
   await page.getByRole("button", { name: "Play", exact: true }).click();
   const player = page.getByRole("dialog");
   const staysInside = async () => {

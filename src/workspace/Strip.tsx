@@ -36,9 +36,11 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
 
   const gapAt = (x: number) => {
     const rect = list.current?.getBoundingClientRect();
-    if (!rect) return 0;
+    // Measured on a stop, because a short line does not fill its room.
+    const wide = list.current?.firstElementChild?.getBoundingClientRect().width;
+    if (!rect || !wide) return 0;
     const along = rtl() ? rect.right - x : x - rect.left;
-    return Math.max(0, Math.min(screens.length, Math.round(along / (rect.width / (screens.length + 1)))));
+    return Math.max(0, Math.min(screens.length, Math.round(along / wide)));
   };
   const grab = (event: PointerEvent, index: number) => {
     // A finger scrolls the line. Moving a stop with it is what the buttons in the panel are for.

@@ -9,8 +9,6 @@ export const draftKey = "demotrail";
 export const incomingKey = "demotrail:incoming";
 const shelfKey = "demotrail:shelf";
 const tourKey = (id: string) => `demotrail:tour:${id}`;
-/** Older tours make room when the shelf is full. */
-const room = 24;
 
 export type Kept = { id: string; title: string; stops: number; at: number; picture: string };
 
@@ -32,6 +30,7 @@ async function thumbnail(trail: Trail): Promise<string> {
   return board.toDataURL("image/jpeg", 0.8);
 }
 
+/** All tours that were put away, the last one first. One that is open again still has its older state here. */
 export async function shelf(): Promise<Kept[]> {
   const list = await readKey<Kept[]>(shelfKey).catch(() => undefined);
   return Array.isArray(list) ? list : [];
@@ -41,9 +40,7 @@ export async function keep(id: string, trail: Trail): Promise<void> {
   if (!trail.screens.length) return;
   const entry: Kept = { id, title: trail.title, stops: trail.screens.length, at: Date.now(), picture: await thumbnail(trail).catch(() => "") };
   await writeKey(tourKey(id), trail);
-  const list = [entry, ...(await shelf()).filter((one) => one.id !== id)];
-  for (const old of list.slice(room)) await removeKey(tourKey(old.id));
-  await writeKey(shelfKey, list.slice(0, room));
+  await writeKey(shelfKey, [entry, ...(await shelf()).filter((one) => one.id !== id)]);
 }
 
 export async function takeDown(id: string): Promise<Trail | null> {
@@ -52,11 +49,18 @@ export async function takeDown(id: string): Promise<Trail | null> {
 }
 
 export async function discard(id: string): Promise<void> {
+  const list = await shelf();
+  const others = list.filter((one) => one.id !== id);
+  if (others.length < list.length) await writeKey(shelfKey, others);
   await removeKey(tourKey(id));
-  await writeKey(
-    shelfKey,
-    (await shelf()).filter((one) => one.id !== id),
-  );
+}
+
+/** How many tours this device holds, counting the open one once. */
+export async function count(): Promise<number> {
+  const draft = await readKey<{ value?: { id?: string } }>(draftKey).catch(() => undefined);
+  const ids = new Set((await shelf()).map((one) => one.id));
+  if (draft) ids.add(draft.value?.id ?? "");
+  return ids.size;
 }
 
 export async function takeIncoming(): Promise<Screen[]> {

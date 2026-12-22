@@ -7,16 +7,17 @@ import { thirstyTrail } from "@/samples/thirsty";
 import { chooseFiles } from "@/ui/choose";
 import { Dialog } from "@/ui/Dialog";
 import { useLocale } from "@/use-locale";
-import { discard, type Kept, shelf } from "./store";
+import { type Kept, shelf } from "./store";
 import type { SampleName, Tour } from "./useTour";
 
 /** All tours on this device, the samples, and the way in for a project file. */
 export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void }) {
   const lang = useLocale();
-  const [list, setList] = useState<Kept[]>([]);
+  const [all, setAll] = useState<Kept[]>([]);
+  const list = all.filter((one) => one.id !== tour.id);
   const [asking, setAsking] = useState("");
   useEffect(() => {
-    void shelf().then(setList);
+    void shelf().then(setAll);
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the samples speak the language of the page
   const samples = useMemo(
@@ -70,8 +71,8 @@ export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void
                     setAsking(id);
                     return;
                   }
-                  await discard(id);
-                  setList(await shelf());
+                  await tour.throwAway(id);
+                  setAll(await shelf());
                 }}
               >
                 <Trash2 size={18} aria-hidden="true" />

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { knownSize, readPicture, readScreens, titleOf } from "@/engine/pictures";
 import { isLong } from "@/engine/stage";
 import { addCover, addScreens, addSpot, type Cover, type CoverKind, coverAt, coverEverywhere, duplicateScreen, freePlace, fresh, limits, moveScreen, newId, type Part, readProject, removeCover, removeScreen, removeSpot, type Screen, setCover, setScreen, setSpot, type Spot, type Trail, TrailError } from "@/engine/trail";
@@ -47,8 +47,14 @@ export function useTour() {
   const sample = useRef<{ name: SampleName; trail: Trail; lang: string } | null>(null);
   const found = useRef<Saved | null>(null);
   const untouched = sample.current?.trail === trail;
+  /** The tour as it is right now, also for work that began a while ago, such as reading screenshots. */
+  const latest = useRef(trail);
+  useLayoutEffect(() => {
+    latest.current = trail;
+  }, [trail]);
 
-  const own = open && keeping && !untouched && trail.screens.length > 0;
+  const isOwn = (now: Trail) => open && keeping && sample.current?.trail !== now && now.screens.length > 0;
+  const own = isOwn(trail);
   const value = useMemo<Saved | null>(() => (own ? { id, trail } : null), [own, id, trail]);
   const draft = useDraft<Saved>(
     draftKey,
@@ -67,6 +73,7 @@ export function useTour() {
   const show = useCallback(
     (next: Trail, name: SampleName | null, where: Partial<Place> = {}) => {
       sample.current = name ? { name, trail: next, lang } : null;
+      latest.current = next;
       setId(newId());
       reset(next);
       setPlace({ at: 0, pin: -1, cover: -1, ...where });
@@ -84,19 +91,29 @@ export function useTour() {
       const marker = readOwn();
       const incoming = await takeIncoming();
       const saved = found.current ?? (await takeLegacy().catch(() => null));
-      const wantsNew = address.searchParams.has("new");
-      const wantsSample = address.searchParams.has("sample");
-      if (saved && (marker || incoming.length || wantsNew || wantsSample)) await keep(saved.id, saved.trail).catch(() => undefined);
-      if (incoming.length) show({ ...blank(), title: t("My tour"), frame: frameFor(incoming), screens: incoming }, null);
+      const asked = ["new", "sample"].find((name) => address.searchParams.has(name));
+      const isOther = !!marker || incoming.length > 0 || !!asked;
+      // The draft makes room for what the visitor came with, but only once it stands on the shelf.
+      const isSafe =
+        !saved ||
+        !isOther ||
+        (await keep(saved.id, saved.trail).then(
+          () => true,
+          (problem) => {
+            toast.error(explain(problem));
+            return false;
+          },
+        ));
+      if (saved && !(isOther && isSafe)) {
+        show(saved.trail, null);
+        setId(saved.id);
+      } else if (incoming.length) show({ ...blank(), title: t("My tour"), frame: frameFor(incoming), screens: incoming }, null);
       else if (marker) {
         const tour = thirstyTrail();
         const last = tour.screens.length - 1;
         show(setScreen(tour, last, { title: marker.text || t("Your sign"), note: "", spots: [{ x: marker.x, y: marker.y, label: "", target: "" }] }), null, { at: last, pin: 0 });
-      } else if (wantsNew) show(blank(), null);
-      else if (saved && !wantsSample) {
-        show(saved.trail, null);
-        setId(saved.id);
-      } else show(samples.signs(), "signs");
+      } else if (asked === "new") show(blank(), null);
+      else show(samples.signs(), "signs");
       for (const name of ["new", "sample"]) address.searchParams.delete(name);
       setAddress(address);
       setOpen(true);
@@ -137,6 +154,13 @@ export function useTour() {
     history.redo();
   };
 
+  // A tour whose stops were all deleted does not come back on the next visit. Until then there is undo.
+  const isEmptied = open && history.canUndo && !trail.screens.length;
+  const { forget } = draft;
+  useEffect(() => {
+    if (isEmptied) void Promise.all([discard(id), forget()]).catch(() => undefined);
+  }, [isEmptied, id, forget]);
+
   // Without a saved copy, closing the tab loses the work.
   useEffect(() => {
     if ((keeping && !draft.refused) || untouched || !trail.screens.length) return;
@@ -148,7 +172,9 @@ export function useTour() {
   /** Runs a change and says what is wrong when it is refused. */
   const change = (make: (now: Trail) => Trail, label?: string): boolean => {
     try {
-      set(make(trail), label);
+      const next = make(latest.current);
+      latest.current = next;
+      set(next, label);
       return true;
     } catch (problem) {
       toast.error(explain(problem));
@@ -167,7 +193,7 @@ export function useTour() {
   };
   /** Puts the open tour on the shelf before another one takes its place. */
   const putAway = async () => {
-    if (own) await keep(id, trail);
+    if (isOwn(latest.current)) await keep(id, latest.current);
   };
 
   const select = (next: number, more: Partial<Place> = {}) => setPlace({ at: next, pin: -1, cover: -1, ...more });
@@ -259,16 +285,19 @@ export function useTour() {
       during(t("Reading the screenshots"), async () => {
         if (files.length > limits.screens) throw new TrailError("Add up to 50 screens per tour.");
         const added = await readScreens(files, leftOut);
-        if (untouched || !trail.screens.length) {
-          show(addScreens({ ...(untouched ? blank() : trail), title: untouched || !trail.title ? t("My tour") : trail.title, frame: frameFor(added) }, added), null);
-          return;
-        }
-        if (change((now) => addScreens(now, added))) select(trail.screens.length);
+        const isSample = sample.current?.trail === latest.current;
+        const now = isSample ? blank() : latest.current;
+        if (!now.screens.length) show(addScreens({ ...now, title: now.title || t("My tour"), frame: frameFor(added) }, added), null);
+        else if (change((before) => addScreens(before, added))) select(now.screens.length);
       }),
     replacePicture: (file: File) =>
       during(t("Reading the screenshots"), async () => {
         const src = await readPicture(file);
-        change((now) => setScreen(now, at, { src, ...(screen?.title ? {} : { title: titleOf(file.name) }) }));
+        change((now) => {
+          // While it was read, the stop may have moved, or gone.
+          const index = now.screens.findIndex((one) => one.id === screen?.id);
+          return index < 0 ? now : setScreen(now, index, { src, title: now.screens[index].title || titleOf(file.name) });
+        });
       }),
 
     start: (name: SampleName | "blank") =>
@@ -290,10 +319,14 @@ export function useTour() {
         const next = await takeDown(kept);
         if (!next) throw new TrailError("This tour is not on the device any more.");
         await putAway();
-        await discard(kept);
         show(next, null);
         setId(kept);
       }),
+    /** Takes a tour off the shelf for good. The last draft may be the same one, so it goes too. */
+    async throwAway(kept: string) {
+      await discard(kept);
+      if (!own) await forget();
+    },
 
     /** Switches saving on this device on or off. Off also deletes what was saved. */
     async keepTours(on: boolean) {
@@ -307,6 +340,6 @@ export function useTour() {
     },
   };
 
-  return { trail, at, screen, pin, cover, mode, open, busy, untouched, keeping, draft, canUndo: history.canUndo, canRedo: history.canRedo, seen, ...actions };
+  return { id, trail, at, screen, pin, cover, mode, open, busy, untouched, keeping, draft, canUndo: history.canUndo, canRedo: history.canRedo, seen, ...actions };
 }
 export type Tour = ReturnType<typeof useTour>;

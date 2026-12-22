@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, camera, depart, distance, ease, ink, isLong, isNarrow, makeStage, moment, outline, pace, passage, signRoom, travel } from "./stage";
+import { arrange, camera, depart, distance, ease, ink, isLong, isNarrow, makeStage, moment, outline, pace, passage, runsRight, signRoom, travel, wordsOf } from "./stage";
 
 const stop = { w: 1200, h: 750, spots: [{ x: 90, y: 50 }] };
 const scene = { width: 1000, height: 600, stop, look: "signpost", frame: "Browser", zoom: 1.4, signW: 300, signH: 160 };
@@ -186,7 +186,25 @@ it("chooses letters that can be read on the colour below them", () => {
   expect(ink("#ffffff")).toBe("#0a1b3d");
 });
 
+it("reads a sign the way its words run", () => {
+  const cases: [text: string, onRight: boolean, onLeft: boolean][] = [
+    ["Follow the marker.", false, false],
+    ["اتبع العلامة.", true, true],
+    ["DemoTrail يساعدك", true, false],
+    ["Excel: افتح الملف ثم احفظه", true, true],
+    ["Press حفظ to save", true, false],
+    ["次の写真", false, false],
+    ["לחצו כאן", true, true],
+    // Nothing that has a direction of its own
+    ["", true, false],
+    ["12 % (3)", true, false],
+  ];
+  for (const [text, onRight, onLeft] of cases) expect([text, runsRight(text, true), runsRight(text, false)]).toEqual([text, onRight, onLeft]);
+  expect(wordsOf({ title: "One", note: "", spots: [{ label: "two" }, { label: "" }] }).trim()).toBe("One  two");
+});
+
 it("works as a piece of text, the way an exported tour carries it", () => {
   const copy = new Function(`return (${makeStage})()`)() as ReturnType<typeof makeStage>;
   expect(copy.arrange(scene)).toEqual(arrange(scene));
+  expect(copy.runsRight("اتبع العلامة.", false)).toBe(true);
 });

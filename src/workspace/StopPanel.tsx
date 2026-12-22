@@ -1,10 +1,12 @@
 "use client";
 import { ArrowDownToLine, ArrowUpToLine, CopyPlus, Crosshair, ImageUp, MoveLeft, MoveRight, Plus, SquareDashed, Trash2 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { wordsOf } from "@/engine/stage";
 import { type CoverKind, coverKinds, isAddress, limits, onPicture, theEnd, toAddress } from "@/engine/trail";
 import { goal } from "@/engine/ways";
 import { t } from "@/i18n";
 import { chooseFiles, pictureTypes } from "@/ui/choose";
+import { dirOf } from "@/ui/direction";
 import { Range, Toggle } from "@/ui/fields";
 import { nameOf } from "@/ui/RouteMap";
 import type { Tour } from "./useTour";
@@ -131,11 +133,11 @@ export function StopPanel({ tour, kind, onKind, words }: { tour: Tour; kind: Cov
         <div className="part">
           <label className="labelled">
             <span>{t("Title")}</span>
-            <input id="stop-title" className="field" data-user-content="" value={screen.title} maxLength={limits.title} placeholder={t("Stop {number}", { number: at + 1 })} onChange={(event) => tour.editScreen({ title: event.currentTarget.value }, "title")} />
+            <input id="stop-title" className="field" data-user-content="" dir={dirOf(wordsOf(screen))} value={screen.title} maxLength={limits.title} placeholder={t("Stop {number}", { number: at + 1 })} onChange={(event) => tour.editScreen({ title: event.currentTarget.value }, "title")} />
           </label>
           <label className="labelled">
             <span>{t("Text")}</span>
-            <textarea id="stop-note" className="field" data-user-content="" value={screen.note} maxLength={limits.note} rows={3} placeholder={t("What should people notice here?")} onChange={(event) => tour.editScreen({ note: event.currentTarget.value }, "note")} />
+            <textarea id="stop-note" className="field" data-user-content="" dir={dirOf(wordsOf(screen))} value={screen.note} maxLength={limits.note} rows={3} placeholder={t("What should people notice here?")} onChange={(event) => tour.editScreen({ note: event.currentTarget.value }, "note")} />
           </label>
         </div>
       ) : null}
@@ -168,7 +170,7 @@ export function StopPanel({ tour, kind, onKind, words }: { tour: Tour; kind: Cov
                       <Target tour={tour} index={index} />
                       <label className="labelled">
                         <span>{t("Words beside it")}</span>
-                        <input id="marker-label" className="field" data-user-content="" value={spot.label} maxLength={limits.label} placeholder={spots.length > 1 ? where : t("Only needed for a choice")} onChange={(event) => tour.editSpot(index, { label: event.currentTarget.value }, "label")} />
+                        <input id="marker-label" className="field" data-user-content="" dir={dirOf(spot.label)} value={spot.label} maxLength={limits.label} placeholder={spots.length > 1 ? where : t("Only needed for a choice")} onChange={(event) => tour.editSpot(index, { label: event.currentTarget.value }, "label")} />
                       </label>
                       <div className="pair">
                         <Range label={t("Across")} unit="%" min={0.5} max={99.5} step={0.5} value={spot.x} onChange={(x) => tour.editSpot(index, onPicture(x, spot.y), "x")} />
@@ -286,7 +288,7 @@ export function StopPanel({ tour, kind, onKind, words }: { tour: Tour; kind: Cov
         {own ? <Range label={t("How close the picture comes")} unit="×" min={1} max={2.5} step={0.05} value={screen.zoom ?? 1} note={spots.length > 1 ? t("With several markers the picture stays back, so all of them are seen.") : undefined} onChange={(zoom) => tour.editScreen({ zoom: Math.round(zoom * 100) / 100 }, "zoom")} /> : null}
         <label className="labelled">
           <span>{t("Notes for you")}</span>
-          <textarea className="field" data-user-content="" value={screen.talk} maxLength={limits.talk} rows={2} placeholder={t("What you want to say when you present")} onChange={(event) => tour.editScreen({ talk: event.currentTarget.value }, "talk")} />
+          <textarea className="field" data-user-content="" dir={dirOf(screen.talk)} value={screen.talk} maxLength={limits.talk} rows={2} placeholder={t("What you want to say when you present")} onChange={(event) => tour.editScreen({ talk: event.currentTarget.value }, "talk")} />
           <small>{t("You see them while presenting. They never go into the finished tour.")}</small>
         </label>
       </div>

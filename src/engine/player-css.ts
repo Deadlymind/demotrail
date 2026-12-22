@@ -10,6 +10,8 @@ export const playerCss = `
 .dt :focus-visible{outline:3px solid var(--dt-ink);outline-offset:3px;border-radius:4px}
 .dt-icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .dt[dir=rtl] .dt-icon-back,.dt[dir=rtl] :not([data-again])>.dt-icon-next{transform:scaleX(-1)}
+.dt[dir] .dt-body[dir=ltr] .dt-icon-next{transform:none}
+.dt[dir] .dt-body[dir=rtl] .dt-icon-next{transform:scaleX(-1)}
 
 .dt-stage{position:relative;grid-row:2;min-height:0;overflow:hidden}
 .dt-window{position:absolute;overflow:hidden;background:#fff}
@@ -52,8 +54,7 @@ export const playerCss = `
 .dt-directions{display:grid;justify-items:start;gap:2px;margin:12px -8px -6px}
 .dt-text:not(:has(>:not([hidden])))+.dt-directions{margin-top:-6px}
 .dt-sign[data-long] .dt-directions{margin:12px 0 0}
-.dt-direction{display:flex;align-items:center;gap:11px;min-height:44px;padding:5px 14px 5px 6px;border-radius:99px;font-weight:700;line-height:1.2;text-align:start;overflow-wrap:anywhere}
-.dt[dir=rtl] .dt-direction{padding:5px 6px 5px 14px}
+.dt-direction{display:flex;align-items:center;gap:11px;min-height:44px;padding-block:5px;padding-inline:6px 14px;border-radius:99px;font-weight:700;line-height:1.2;text-align:start;overflow-wrap:anywhere}
 .dt-direction:hover{background:color-mix(in srgb,var(--dt-on-sign) 16%,transparent)}
 .dt .dt-sign :focus-visible{outline-color:var(--dt-on-sign);border-radius:99px}
 .dt .dt-sign .dt-body:focus-visible{outline:none;border-radius:0}

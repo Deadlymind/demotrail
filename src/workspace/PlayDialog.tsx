@@ -8,6 +8,7 @@ import { player } from "@/engine/run";
 import type { Trail } from "@/engine/trail";
 import { locale, rtl, t } from "@/i18n";
 import { toast } from "@/kit";
+import { dirOf } from "@/ui/direction";
 import { nameOf } from "@/ui/RouteMap";
 import { explain } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
@@ -35,7 +36,7 @@ function Notes({ trail, state, since }: { trail: Trail; state: PlayerState | nul
       </p>
       <h3 data-user-content="">{nameOf(screen, at)}</h3>
       {screen?.talk ? (
-        <p className="notes-talk" data-user-content="">
+        <p className="notes-talk" data-user-content="" dir={dirOf(screen.talk)}>
           {screen.talk}
         </p>
       ) : (

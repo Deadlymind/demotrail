@@ -4,6 +4,7 @@ import { type MapSizes, planMap } from "@/engine/map";
 import { chart, type Track } from "@/engine/ways";
 import { rtl, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
+import { dirOf } from "./direction";
 import { bring } from "./scroll";
 import "./map.css";
 
@@ -59,7 +60,7 @@ function Face({ stop, at, high, onlyNumber, children }: { stop: MapStop; at: num
         <img src={stop.src} alt="" draggable={false} loading="lazy" />
         <b>{at + 1}</b>
       </span>
-      <span className="map-name" data-user-content="" dir="auto">
+      <span className="map-name" data-user-content="" dir={dirOf(name)}>
         {name}
       </span>
       {children}

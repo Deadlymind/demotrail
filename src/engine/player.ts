@@ -382,6 +382,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       return { at, route: [...route, ...ahead], place: route.length - 1, playing, ended };
     };
 
+    const dirOf = (text: string) => (stage.runsRight(text, show.right) ? "rtl" : "ltr");
     function directions(stop: Stop) {
       const several = stop.spots.length > 1;
       marks.replaceChildren();
@@ -418,7 +419,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
         const badge = make("span", "dt-disc", row);
         if (several) badge.textContent = number;
         else icon(isLink ? "out" : "next", badge);
-        make("span", "", row, name);
+        make("span", "", row, name).dir = dirOf(name);
       });
     }
 
@@ -451,6 +452,8 @@ export function makePlayer(stage: Stage, ways: Ways) {
       heading.hidden = !stop.title;
       note.textContent = stop.note;
       note.hidden = !stop.note;
+      // A sign reads the way its words do, whatever language the buttons speak.
+      body.dir = dirOf(stage.wordsOf(stop));
       const held = [marks, list].map((box) => [...box.children].indexOf(doc.activeElement as Element)).find((index) => index >= 0) ?? -1;
       directions(stop);
       list.hidden = !list.children.length;

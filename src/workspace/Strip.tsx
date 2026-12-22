@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Survey, waysOf } from "@/engine/ways";
 import { rtl, t } from "@/i18n";
+import { dirOf } from "@/ui/direction";
 import { nameOf } from "@/ui/RouteMap";
 import { bring } from "@/ui/scroll";
 import type { Tour } from "./useTour";
@@ -128,7 +129,7 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
                       ))}
                     </span>
                   </span>
-                  <span className="strip-name" data-user-content="" dir="auto">
+                  <span className="strip-name" data-user-content="" dir={dirOf(nameOf(screen, index))}>
                     {nameOf(screen, index)}
                   </span>
                   {found.reached[index] ? null : <span className="unseen">{t("Nobody gets here")}</span>}

@@ -1,6 +1,6 @@
 import { loadImage } from "./pictures";
 import type { PlayerWords, Show, Stop } from "./player";
-import { arrange, between, depart, ink, isAlike, isLong, isNarrow, type Layout, moment, outline, pace, passage, shadeOf, signRoom, travel, type View } from "./stage";
+import { arrange, between, depart, ink, isAlike, isLong, isNarrow, type Layout, moment, outline, pace, passage, runsRight, shadeOf, signRoom, travel, type View, wordsOf } from "./stage";
 import { clamp } from "./trail";
 import { ahead, caption } from "./ways";
 
@@ -35,7 +35,7 @@ const pressing = 320;
 
 type Row = { text: string; width: number };
 type Words = { rows: Row[]; size: number; weight: number; leading: number };
-type Scene = { stop: Stop; image: HTMLImageElement; layout: Layout; fit: number; title: Words; note: Words; directions: { badge: string; words: Words; height: number }[]; from: number; to: number };
+type Scene = { stop: Stop; image: HTMLImageElement; layout: Layout; fit: number; title: Words; note: Words; /** Its sign reads from right to left. */ right: boolean; directions: { badge: string; words: Words; right: boolean; height: number }[]; from: number; to: number };
 
 /** Breaks a text into lines. Scripts without spaces may break anywhere. */
 export function wrap(text: string, most: number, measure: (text: string) => number): string[] {
@@ -106,7 +106,7 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
     const directions = captions[index].flatMap((line, pin) => {
       if (!line) return [];
       const label = words(line, most - 45 * unit, 700, 16 * unit, 1.2);
-      return [{ badge: several ? new Intl.NumberFormat(show.lang).format(pin + 1) : "", words: label, height: Math.max(44 * unit, tall(label) + 10 * unit) }];
+      return [{ badge: several ? new Intl.NumberFormat(show.lang).format(pin + 1) : "", words: label, right: runsRight(line, show.right), height: Math.max(44 * unit, tall(label) + 10 * unit) }];
     });
     const listH = directions.reduce((sum, row) => sum + row.height + 2 * unit, 0);
     const isEmpty = !title.rows.length && !note.rows.length && !directions.length;
@@ -132,7 +132,7 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
     const stay = pace(`${stop.title} ${stop.note} ${several ? stop.spots.map((spot) => spot.label).join(" ") : ""}`, show.delay) * 1000;
     const from = clock;
     clock += passage + stay;
-    return { stop, image: images[index], layout, fit, title, note, directions, from, to: clock };
+    return { stop, image: images[index], layout, fit, title, note, right: runsRight(wordsOf(stop), show.right), directions, from, to: clock };
   });
 
   const paper = show.ground === "sign" ? show.sign : show.ground === "dark" ? "#0a1430" : "#eef3fc";
@@ -155,10 +155,10 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
     pen.roundRect(x, y, w, h, radius);
   };
   /** Draws a block of lines and returns where the next one begins. */
-  const write = (pen: CanvasRenderingContext2D, block: Words, x: number, y: number, align: "start" | "center", colour: string) => {
+  const write = (pen: CanvasRenderingContext2D, block: Words, x: number, y: number, align: "left" | "right" | "center", colour: string, right: boolean) => {
     setType(pen, block.weight, block.size);
     pen.fillStyle = colour;
-    pen.direction = show.right ? "rtl" : "ltr";
+    pen.direction = right ? "rtl" : "ltr";
     pen.textAlign = align;
     pen.textBaseline = "alphabetic";
     block.rows.forEach((row, index) => {
@@ -189,13 +189,13 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
     pen.moveTo(place(0), y);
     pen.lineTo(place(way.length - 1), y);
     pen.stroke();
-    way.forEach((_, at) => {
+    way.forEach((stop, at) => {
       // A line of very many stations is only a line.
       if (step >= 25 * unit) {
         disc(pen, place(at), y, 10 * unit, rail);
         if (at > index) disc(pen, place(at), y, 5 * unit, paper);
       }
-      write(pen, { ...stations[at], weight: at === index ? 900 : 700 }, place(at), y + 22 * unit, "center", onPaper);
+      write(pen, { ...stations[at], weight: at === index ? 900 : 700 }, place(at), y + 22 * unit, "center", onPaper, runsRight(show.stops[stop].title, show.right));
     });
     const from = place(Math.max(0, index - 1));
     const x = from + (place(index) - from) * slide;
@@ -247,15 +247,15 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
       pen.stroke(new Path2D(line));
     }
     const centred = show.look === "subtitles";
-    const start = centred ? wide / 2 : show.right ? wide - pad.x : pad.x;
-    const align = centred ? "center" : "start";
-    let below = write(pen, scene.title, start, pad.top, align, onSign);
+    const edge = scene.right ? wide - pad.x : pad.x;
+    const beside = scene.right ? "right" : "left";
+    const [start, align] = centred ? ([wide / 2, "center"] as const) : ([edge, beside] as const);
+    let below = write(pen, scene.title, start, pad.top, align, onSign, scene.right);
     if (scene.title.rows.length && scene.note.rows.length) below += type.gap * unit;
-    below = write(pen, scene.note, start, below, align, onSign);
+    below = write(pen, scene.note, start, below, align, onSign, scene.right);
     if (scene.directions.length) below += (scene.title.rows.length || scene.note.rows.length ? 8 : 0) * unit;
     for (const row of scene.directions) {
-      const edge = show.right ? wide - pad.x : pad.x;
-      const inward = show.right ? -1 : 1;
+      const inward = scene.right ? -1 : 1;
       badge(pen, edge + inward * 15 * unit, below + row.height / 2, 17 * unit, row.badge);
       if (!row.badge) {
         pen.strokeStyle = onAccent;
@@ -269,7 +269,7 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
         pen.lineTo(cx - inward * 3 * unit, cy + 6 * unit);
         pen.stroke();
       }
-      write(pen, row.words, edge + inward * 45 * unit, below + (row.height - tall(row.words)) / 2, "start", onSign);
+      write(pen, row.words, edge + inward * 45 * unit, below + (row.height - tall(row.words)) / 2, beside, onSign, row.right);
       below += row.height + 2 * unit;
     }
     pen.restore();

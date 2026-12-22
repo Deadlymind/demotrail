@@ -1161,6 +1161,55 @@ test("a long text, twelve choices and forty stops stay usable", async ({ page })
   await shoot(page, "app-many-phone");
 });
 
+test("a sign reads the way its words do", async ({ page }) => {
+  await page.setViewportSize(sizes.desktop);
+  await open(page, "/editor/?lang=ar");
+  // The words come from the names of the files, so no translation ever changes them.
+  await page.locator("input[type=file]").setInputFiles([secret("1 Which one is thirsty.png"), secret("2 Done.png")]);
+  await expect(page.locator(".strip-name[data-user-content]")).toHaveCount(2);
+  for (const [label, x] of [["The red one.", 0.2], ["The blue one.", 0.8]] as const) {
+    await settle(page, 600);
+    const glass = await page.locator(".edit-stage .dt-glass").boundingBox();
+    if (!glass) throw new Error("no picture");
+    await page.mouse.click(glass.x + glass.width * x, glass.y + glass.height * 0.4);
+    await page.locator("#marker-label").fill(label);
+  }
+  await page.locator("#stop-note").fill("Look closely. Then choose.");
+  const sign = page.locator(".edit-player .dt-body");
+  await expect(sign).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("#stop-note")).toHaveAttribute("dir", "ltr");
+  const choice = sign.locator(".dt-direction").first();
+  expect((await middle(choice.locator(".dt-disc"))).x).toBeLessThan((await middle(choice.locator(".dt-disc + span"))).x);
+  await settle(page, 600);
+  await shoot(page, "app-ar-english");
+  await page.locator(".bar-out .main").click();
+  await settle(page, 900);
+  await shoot(page, "app-ar-english-download");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize(sizes.phone);
+  await page.locator(".tour-name").fill("Ivy");
+  await settle(page, 700);
+  await expect(page.locator("#sign-note")).toHaveAttribute("dir", "ltr");
+  await shoot(page, "app-ar-english-phone");
+  // The other way round: Arabic words on a page in English, although a Latin name comes first.
+  await page.setViewportSize(sizes.desktop);
+  await open(page, "/editor/?lang=en");
+  await expect(page.getByLabel("Tour title")).toHaveValue("Ivy");
+  await expect(sign).toHaveAttribute("dir", "ltr");
+  await page.locator(".strip li button").nth(1).click();
+  await page.locator("#stop-title").fill("Excel");
+  await page.locator("#stop-note").fill("افتح الملف ثم احفظه.");
+  await expect(sign).toHaveAttribute("dir", "rtl");
+  const { text } = await exported(page);
+  const { reader, problems, asked } = await visit(page, text);
+  await expect(reader.locator(".dt-body")).toHaveAttribute("dir", "ltr");
+  await reader.locator(".dt-direction").first().click();
+  await expect(reader.locator(".dt-body")).toHaveAttribute("dir", "rtl");
+  await reader.waitForTimeout(1300);
+  await shoot(reader, "app-exported-arabic");
+  expect([problems, asked]).toEqual([[], []]);
+});
+
 test("other languages and the end of the road", async ({ page }) => {
   await page.setViewportSize(sizes.desktop);
   await page.goto("/editor/?lang=ar");

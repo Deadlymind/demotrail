@@ -44,7 +44,12 @@
   background: none;
   font-size: 20px;
   font-weight: 900;
+  text-align: left;
   text-overflow: ellipsis;
+}
+/* It has no frame of its own, so it stands beside the folder, whichever way its words run. */
+[dir="rtl"] .tour-name {
+  text-align: right;
 }
 .tour-name:hover {
   border-color: var(--edge);

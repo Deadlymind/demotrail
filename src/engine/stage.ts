@@ -401,7 +401,19 @@ export function makeStage() {
     return light(background) / light(dark) > 1.05 / light(background) ? dark : "#ffffff";
   }
 
-  return { clamp, ease, camera, isLong, isAlike, between, travel, distance, isSlim, isNarrow, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink };
+  /** All that somebody wrote on the sign of a stop. */
+  const wordsOf = ({ title, note, spots }: { title: string; note: string; spots: readonly { label: string }[] }) => [title, note, ...spots.map((spot) => spot.label)].join(" ");
+  /**
+   * Whether words run from right to left. They go with the page around them as long as that can be right:
+   * an Arabic sentence is often full of Latin names, but an English one hardly ever has Arabic words in it.
+   */
+  function runsRight(text: string, right: boolean): boolean {
+    const letters: readonly string[] = text.match(/\p{L}/gu) ?? [];
+    const others = letters.filter((letter) => /[\p{sc=Arab}\p{sc=Hebr}\p{sc=Syrc}\p{sc=Thaa}]/u.test(letter));
+    return letters.length ? others.length > (right ? 0 : letters.length / 2) : right;
+  }
+
+  return { clamp, ease, camera, isLong, isAlike, between, travel, distance, isSlim, isNarrow, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink, wordsOf, runsRight };
 }
 export type Stage = ReturnType<typeof makeStage>;
-export const { ease, camera, isLong, isAlike, between, travel, distance, isNarrow, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink } = makeStage();
+export const { ease, camera, isLong, isAlike, between, travel, distance, isNarrow, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink, wordsOf, runsRight } = makeStage();

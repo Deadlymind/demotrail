@@ -1,9 +1,10 @@
 "use client";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
-import { ink, outline } from "@/engine/stage";
+import { ink, outline, wordsOf } from "@/engine/stage";
 import { limits } from "@/engine/trail";
 import { goal } from "@/engine/ways";
 import { t } from "@/i18n";
+import { dirOf } from "@/ui/direction";
 import { nameOf } from "@/ui/RouteMap";
 import { papers } from "./LookPanel";
 import type { Tour } from "./useTour";
@@ -15,6 +16,7 @@ import type { Tour } from "./useTour";
  */
 export function SignPlate({ tour, tip, onMarker }: { tour: Tour; tip: number | null; onMarker: (index: number) => void }) {
   const { trail, at, pin, screen } = tour;
+  const dir = dirOf(wordsOf(screen));
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ left: number; w: number; h: number } | null>(null);
   useLayoutEffect(() => {
@@ -45,19 +47,22 @@ export function SignPlate({ tour, tip, onMarker }: { tour: Tour; tip: number | n
         ) : null}
         <label>
           <span>{t("What does your sign say?")}</span>
-          <input id="sign-title" data-user-content="" value={screen.title} maxLength={limits.title} enterKeyHint="done" autoComplete="off" placeholder={t("Stop {number}", { number: at + 1 })} onChange={(event) => tour.editScreen({ title: event.currentTarget.value }, "title")} />
+          <input id="sign-title" data-user-content="" dir={dir} value={screen.title} maxLength={limits.title} enterKeyHint="done" autoComplete="off" placeholder={t("Stop {number}", { number: at + 1 })} onChange={(event) => tour.editScreen({ title: event.currentTarget.value }, "title")} />
         </label>
-        <textarea id="sign-note" aria-label={t("Text")} data-user-content="" value={screen.note} maxLength={limits.note} rows={1} placeholder={t("What should people notice here?")} onChange={(event) => tour.editScreen({ note: event.currentTarget.value }, "note")} />
+        <textarea id="sign-note" aria-label={t("Text")} data-user-content="" dir={dir} value={screen.note} maxLength={limits.note} rows={1} placeholder={t("What should people notice here?")} onChange={(event) => tour.editScreen({ note: event.currentTarget.value }, "note")} />
         {several ? (
-          <ol>
+          <ol dir={dir}>
             {screen.spots.map((spot, index) => {
               const to = goal(screens, at, spot.target);
+              const name = spot.label || (to === -2 ? spot.target : to === -1 ? t("The end of the tour") : nameOf(screens[to], to));
               return (
                 // biome-ignore lint/suspicious/noArrayIndexKey: markers have no name of their own
                 <li key={index}>
                   <button type="button" aria-pressed={index === pin} onClick={() => onMarker(index)}>
                     <b style={{ background: accent, color: ink(accent) }}>{index + 1}</b>
-                    <span data-user-content="">{spot.label || (to === -2 ? spot.target : to === -1 ? t("The end of the tour") : nameOf(screens[to], to))}</span>
+                    <span data-user-content="" dir={dirOf(name)}>
+                      {name}
+                    </span>
                   </button>
                 </li>
               );

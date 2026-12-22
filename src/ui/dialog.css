@@ -12,6 +12,14 @@
   color: var(--ink);
   box-shadow: 0 0 0 2px var(--sheet);
 }
+.window-body > p + .row {
+  margin-top: 18px;
+}
+@media (min-width: 641px) {
+  .window.small {
+    width: min(540px, calc(100vw - 24px));
+  }
+}
 .window::backdrop {
   background: #0a1430a6;
 }

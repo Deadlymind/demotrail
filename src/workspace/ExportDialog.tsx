@@ -1,6 +1,6 @@
 "use client";
-import { Copy, Download, FileCode2, Film, FolderDown, Globe, Image as ImageIcon, Square, TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Download, FileCode2, Film, FolderDown, Globe, Image as ImageIcon, Square, TriangleAlert } from "lucide-react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { embedCode, type Shape, shapes, tidyAddress } from "@/engine/embed";
 import type { Film as Reel } from "@/engine/film";
 import type { Show } from "@/engine/player";
@@ -14,7 +14,7 @@ import { Choice, Range } from "@/ui/fields";
 import { nameOf } from "@/ui/RouteMap";
 import { explain } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
-import { filmOf, finished, pageFile, stillOf, tourName } from "./out";
+import { type Cut, filmOf, finished, pageFile, stillOf, tourName } from "./out";
 import type { Tour } from "./useTour";
 
 export type Format = "html" | "site" | "video" | "picture" | "project";
@@ -50,13 +50,70 @@ function useFinished(tour: Tour) {
   return { show, page };
 }
 
-function HtmlPane({ tour, found, page, onMap }: { tour: Tour; found: Survey; page: Blob | null; onMap: () => void }) {
+/** Saves a file. What came of it stays beside the button, with the apps that can take it from there. */
+function useSaved(sends = true): [ReactNode, (blob: Blob, name: string) => void] {
+  const [saved, setSaved] = useState<{ blob: Blob; name: string } | null>(null);
+  return [
+    <div className="result" key="result">
+      <p role="status">
+        {saved ? (
+          <>
+            <Check size={20} aria-hidden="true" />
+            <span>{t("Saved {name}, {size}", { name: saved.name, size: readableSize(saved.blob.size) })}</span>
+          </>
+        ) : null}
+      </p>
+      {saved && sends ? <SendMenu className="button" like={{ name: saved.name, type: saved.blob.type }} make={() => [new File([saved.blob], saved.name, { type: saved.blob.type })]} /> : null}
+    </div>,
+    (blob, name) => {
+      save(blob, name, { quiet: true });
+      setSaved({ blob, name });
+    },
+  ];
+}
+
+/** One stop as a picture. The last one stays until the next is ready, and `isNew` says that it is. */
+function useStill(show: Show | null, at: number, cut: Cut) {
+  const [made, setMade] = useState<{ of: string; url: string; blob: Blob; w: number; h: number } | null>(null);
+  const of = `${at} ${cut}`;
+  useEffect(() => {
+    let active = true;
+    const make = async () => {
+      if (!show?.stops[at]) return;
+      const board = await stillOf(show, at, cut);
+      const blob = await new Promise<Blob | null>((done) => board.toBlob(done, "image/png"));
+      if (active && blob) setMade({ of, url: URL.createObjectURL(blob), blob, w: board.width, h: board.height });
+    };
+    make().catch((problem) => active && toast.error(explain(problem)));
+    return () => {
+      active = false;
+    };
+  }, [show, at, cut, of]);
+  const url = made?.url ?? "";
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  return { made, isNew: made?.of === of };
+}
+
+/** How the tour begins, to see what is about to leave the house. */
+function First({ show }: { show: Show | null }) {
+  const { made } = useStill(show, 0, "close");
+  return (
+    <div className="reel" style={{ "--ratio": made ? made.w / made.h : 1.6 } as CSSProperties}>
+      {/* biome-ignore lint/performance/noImgElement: made in this tab a moment ago */}
+      {made ? <img src={made.url} alt={t("The first stop of the tour")} /> : null}
+    </div>
+  );
+}
+
+function HtmlPane({ tour, found, show, page, onMap }: { tour: Tour; found: Survey; show: Show | null; page: Blob | null; onMap: () => void }) {
   const { trail } = tour;
+  const [result, keep] = useSaved();
   const covers = trail.screens.reduce((sum, screen) => sum + screen.covers.length, 0);
   const lost = found.reached.filter((one) => !one).length;
   return (
     <>
       <p>{t("One file with the pictures, the letters and the player in it. Mail it, put it on any web space, or open it without internet.")}</p>
+      <First show={show} />
       <ul className="facts">
         <li>{plural(trail.screens.length, "{count} stop", "{count} stops")}</li>
         {covers ? <li>{plural(covers, "{count} cover, painted into the picture", "{count} covers, painted into the pictures")}</li> : null}
@@ -72,10 +129,11 @@ function HtmlPane({ tour, found, page, onMap }: { tour: Tour; found: Survey; pag
         </p>
       ) : null}
       <div className="row export-do">
-        <button type="button" className="button main" disabled={!page} onClick={() => page && save(page, fileName(tourName(trail), "html"))}>
+        <button type="button" className="button main" disabled={!page} onClick={() => page && keep(page, fileName(tourName(trail), "html"))}>
           <Download size={20} aria-hidden="true" />
           {t("Download the file")}
         </button>
+        {result}
       </div>
     </>
   );
@@ -121,17 +179,19 @@ function SitePane({ tour, page }: { tour: Tour; page: Blob | null }) {
           <small>{t("Download the file first and put it on your web space.")}</small>
         </label>
       )}
-      <Choice
-        legend={t("Shape")}
-        name="embed-shape"
-        value={shape}
-        options={(Object.keys(shapes) as Shape[]).map((value) => ({ value, label: names[value] }))}
-        onChange={(value) => {
-          setShape(value);
-          setWidth(shapes[value].width);
-        }}
-      />
-      <Range label={t("Widest")} unit="px" min={280} max={1400} step={10} value={width} note={t("{width} × {height} pixels where there is room", { width, height: Math.round((width * h) / w) })} onChange={setWidth} />
+      <div className="sizes">
+        <Choice
+          legend={t("Shape")}
+          name="embed-shape"
+          value={shape}
+          options={(Object.keys(shapes) as Shape[]).map((value) => ({ value, label: names[value] }))}
+          onChange={(value) => {
+            setShape(value);
+            setWidth(shapes[value].width);
+          }}
+        />
+        <Range label={t("Widest")} unit="px" min={280} max={1400} step={10} value={width} note={t("{width} × {height} pixels where there is room", { width, height: Math.round((width * h) / w) })} onChange={setWidth} />
+      </div>
       <pre className="code" data-user-content="">
         <code>{isReady ? (inside ? `${code.slice(0, 220)}…` : code) : embedCode({ title, source: { address: "…" }, shape, width })}</code>
       </pre>
@@ -162,6 +222,7 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
   const [time, setTime] = useState(1.4);
   const [part, setPart] = useState<number | null>(null);
   const [made, setMade] = useState<{ blob: Blob; url: string; ending: string } | null>(null);
+  const [result, keep] = useSaved();
   const board = useRef<HTMLCanvasElement>(null);
   const stop = useRef<AbortController | null>(null);
   const { w, h } = sizes[size];
@@ -217,7 +278,7 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
   return (
     <>
       <p>{t("The main way through the tour as a film without sound. It follows the first marker of every stop.")}</p>
-      <div className="reel" data-shape={size}>
+      <div className="reel" style={{ "--ratio": w / h } as CSSProperties}>
         {made ? (
           // biome-ignore lint/a11y/useMediaCaption: the film has no sound, its words are in the picture
           <video src={made.url} controls muted playsInline aria-label={t("Video of the tour")} />
@@ -228,7 +289,7 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
       {made ? null : (
         <label className="scrub">
           <span className="unseen">{t("Moment")}</span>
-          <input type="range" min={0} max={reel?.seconds ?? 1} step={0.05} value={Math.min(time, reel?.seconds ?? 1)} disabled={!reel || isBusy} style={{ "--part": `${(Math.min(time, reel?.seconds ?? 1) / (reel?.seconds ?? 1)) * 100}%` } as React.CSSProperties} onChange={(event) => setTime(Number(event.currentTarget.value))} />
+          <input type="range" min={0} max={reel?.seconds ?? 1} step={0.05} value={Math.min(time, reel?.seconds ?? 1)} disabled={!reel || isBusy} style={{ "--part": `${(Math.min(time, reel?.seconds ?? 1) / (reel?.seconds ?? 1)) * 100}%` } as CSSProperties} onChange={(event) => setTime(Number(event.currentTarget.value))} />
           <span>{reel ? t("{seconds} seconds long", { seconds: clock(reel.seconds) }) : ""}</span>
         </label>
       )}
@@ -249,10 +310,13 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
       </fieldset>
       <div className="row export-do">
         {made ? (
-          <button type="button" className="button main" onClick={() => save(made.blob, fileName(tourName(tour.trail), made.ending))}>
-            <Download size={20} aria-hidden="true" />
-            {t("Download, {size}", { size: readableSize(made.blob.size) })}
-          </button>
+          <>
+            <button type="button" className="button main" onClick={() => keep(made.blob, fileName(tourName(tour.trail), made.ending))}>
+              <Download size={20} aria-hidden="true" />
+              {t("Download, {size}", { size: readableSize(made.blob.size) })}
+            </button>
+            {result}
+          </>
         ) : isBusy ? (
           <div className="working">
             <progress value={part} max={1} aria-label={t("Making the video")} />
@@ -275,37 +339,29 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
 function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
   const { trail } = tour;
   const [at, setAt] = useState(tour.at);
-  const [dressed, setDressed] = useState(true);
-  const [made, setMade] = useState<{ of: string; url: string; blob: Blob; w: number; h: number } | null>(null);
-  const of = `${at} ${dressed}`;
-  useEffect(() => {
-    let active = true;
-    const make = async () => {
-      if (!show?.stops[at]) return;
-      const board = await stillOf(show, at, dressed);
-      const blob = await new Promise<Blob | null>((done) => board.toBlob(done, "image/png"));
-      if (active && blob) setMade({ of, url: URL.createObjectURL(blob), blob, w: board.width, h: board.height });
-    };
-    make().catch((problem) => active && toast.error(explain(problem)));
-    return () => {
-      active = false;
-    };
-  }, [show, at, dressed, of]);
-  // The last picture stays until the next one is ready, but it is not given away under the new name.
-  const still = made?.of === of ? made : null;
-  const url = made?.url ?? "";
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const [cut, setCut] = useState<Cut>("whole");
+  const { made, isNew } = useStill(show, at, cut);
+  const [result, keep] = useSaved(false);
+  // An older picture is not given away under the new name.
+  const still = isNew ? made : null;
   const name = fileName(`${tourName(trail)} ${at + 1}`, "png");
   return (
     <>
       <p>{t("One stop as a picture, for a manual or a message. Covers are painted over here too.")}</p>
-      <div className="reel" data-shape="still">
+      <div className="reel" style={{ "--ratio": made ? made.w / made.h : 1.6 } as CSSProperties}>
         {/* biome-ignore lint/performance/noImgElement: made in this tab a moment ago */}
         {made ? <img src={made.url} alt={t("Picture of the stop")} width={made.w} height={made.h} /> : null}
       </div>
       <label className="labelled">
         <span>{t("Stop")}</span>
-        <select className="field" value={at} onChange={(event) => setAt(Number(event.currentTarget.value))}>
+        <select
+          className="field"
+          value={at}
+          onChange={(event) => {
+            setAt(Number(event.currentTarget.value));
+            setCut((now) => (now === "close" ? "whole" : now));
+          }}
+        >
           {trail.screens.map((screen, index) => (
             <option key={screen.id} value={index} data-user-content="">{`${index + 1}. ${nameOf(screen, index)}`}</option>
           ))}
@@ -313,16 +369,18 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
       </label>
       <Choice
         legend={t("What is in it")}
-        name="still-dress"
-        value={dressed ? "dressed" : "plain"}
+        name="still-cut"
+        value={cut}
         options={[
-          { value: "dressed", label: t("With marker and sign") },
-          { value: "plain", label: t("Only the screenshot") },
+          { value: "whole" as Cut, label: t("Whole screen with its sign") },
+          // Only where the tour comes closer than the whole screen.
+          ...((trail.screens[at].zoom ?? trail.zoom) > 1 && trail.screens[at].spots.length ? [{ value: "close" as Cut, label: t("Cropped to the marker") }] : []),
+          { value: "plain" as Cut, label: t("Only the screenshot") },
         ]}
-        onChange={(value) => setDressed(value === "dressed")}
+        onChange={setCut}
       />
       <div className="row export-do">
-        <button type="button" className="button main" disabled={!still} onClick={() => still && save(still.blob, name)}>
+        <button type="button" className="button main" disabled={!still} onClick={() => still && keep(still.blob, name)}>
           <Download size={20} aria-hidden="true" />
           {t("Download the picture")}
         </button>
@@ -331,20 +389,43 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
           {t("Copy")}
         </button>
         <SendMenu className="button" disabled={!still} like={{ name, type: "image/png" }} make={() => (still ? [new File([still.blob], name, { type: "image/png" })] : [])} />
+        {result}
       </div>
     </>
   );
 }
 
-export function saveProject(tour: Tour): void {
-  save(new Blob([projectText(tour.trail)], { type: "application/json" }), fileName(tourName(tour.trail), "demotrail.json"), { next: [] });
+const projectFile = ({ trail }: Tour): [Blob, string] => [new Blob([projectText(trail)], { type: "application/json" }), fileName(tourName(trail), "demotrail.json")];
+export const saveProject = (tour: Tour): void => save(...projectFile(tour), { next: [] });
+
+function ProjectPane({ tour, show }: { tour: Tour; show: Show | null }) {
+  const { screens } = tour.trail;
+  const [result, keep] = useSaved(false);
+  return (
+    <>
+      <p>{t("Everything you need to go on working: on another device, or together with someone else. Open it again under Tours.")}</p>
+      <First show={show} />
+      {screens.some((screen) => screen.covers.length || screen.talk) ? (
+        <p className="warning">
+          <TriangleAlert size={20} aria-hidden="true" />
+          <span>{t("It contains your notes and the pictures without their covers. Give it only to people who may see them.")}</span>
+        </p>
+      ) : null}
+      <div className="row export-do">
+        <button type="button" className="button main" onClick={() => keep(...projectFile(tour))}>
+          <Download size={20} aria-hidden="true" />
+          {t("Save project")}
+        </button>
+        {result}
+      </div>
+    </>
+  );
 }
 
 /** Signposts to everything a tour can become. */
 export function ExportDialog({ tour, found, first, onMap, onClose }: { tour: Tour; found: Survey; first: Format; onMap: () => void; onClose: () => void }) {
   const [format, setFormat] = useState<Format>(first);
   const { show, page } = useFinished(tour);
-  const hasCovers = useMemo(() => tour.trail.screens.some((screen) => screen.covers.length || screen.talk), [tour.trail]);
   return (
     <Dialog title={t("Where should it go?")} className="export" onClose={onClose}>
       <div className="export-body">
@@ -361,27 +442,11 @@ export function ExportDialog({ tour, found, first, onMap, onClose }: { tour: Tou
           ))}
         </fieldset>
         <div className="export-pane" key={format}>
-          {format === "html" ? <HtmlPane tour={tour} found={found} page={page} onMap={onMap} /> : null}
+          {format === "html" ? <HtmlPane tour={tour} found={found} show={show} page={page} onMap={onMap} /> : null}
           {format === "site" ? <SitePane tour={tour} page={page} /> : null}
           {format === "video" ? <VideoPane tour={tour} show={show} /> : null}
           {format === "picture" ? <PicturePane tour={tour} show={show} /> : null}
-          {format === "project" ? (
-            <>
-              <p>{t("Everything you need to go on working: on another device, or together with someone else. Open it again under Tours.")}</p>
-              {hasCovers ? (
-                <p className="warning">
-                  <TriangleAlert size={20} aria-hidden="true" />
-                  <span>{t("It contains your notes and the pictures without their covers. Give it only to people who may see them.")}</span>
-                </p>
-              ) : null}
-              <div className="row export-do">
-                <button type="button" className="button main" onClick={() => saveProject(tour)}>
-                  <Download size={20} aria-hidden="true" />
-                  {t("Save project")}
-                </button>
-              </div>
-            </>
-          ) : null}
+          {format === "project" ? <ProjectPane tour={tour} show={show} /> : null}
         </div>
       </div>
     </Dialog>

@@ -67,6 +67,8 @@ export type PlayerOptions = {
   whole?: boolean;
   /** The first stop stands there at once, without the pointer coming in. */
   still?: boolean;
+  /** How far picture and signs stay away from the two ends, in pixels. */
+  side?: number;
   onChange?: (state: PlayerState) => void;
 };
 export type Player = {
@@ -159,13 +161,19 @@ export function makePlayer(stage: Stage, ways: Ways) {
     const old = make("img", "dt-picture dt-old", glass);
     const picture = make("img", "dt-picture", glass);
     old.alt = "";
+    old.hidden = true;
     old.setAttribute("aria-hidden", "true");
     old.draggable = false;
     picture.draggable = false;
     const shade = draw("svg", { class: "dt-shade", "aria-hidden": "true" }, glass);
-    const shadePath = draw("path", { "fill-rule": "evenodd" }, shade);
+    // A mask, because the lights of two markers may overlap.
+    const maskName = `dt-${Math.random().toString(36).slice(2)}`;
+    const mask = draw("mask", { id: maskName }, shade);
+    draw("rect", { width: "100%", height: "100%", fill: "#fff" }, mask);
+    const lights = draw("g", {}, mask);
+    draw("rect", { width: "100%", height: "100%", mask: `url(#${maskName})` }, shade);
     const leader = draw("svg", { class: "dt-leader", "aria-hidden": "true" }, scene);
-    const leaderPath = draw("path", {}, leader);
+    const leaderPaths = [draw("path", {}, leader), draw("path", {}, leader)];
     const sign = make("div", "dt-sign", scene);
     const plate = draw("svg", { class: "dt-plate", "aria-hidden": "true" }, sign);
     const plateShape = draw("path", { class: "dt-plate-shape" }, plate);
@@ -192,7 +200,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
     const count = controls && make("p", "dt-count");
     const backButton = controls && button("dt-back", words.back, "back", controls, () => back());
     const playButton = controls && button("dt-play", words.play, "play", controls, () => play(!playing));
-    const fullButton = controls && doc.fullscreenEnabled ? button("dt-full", words.full, "full", controls, () => void (doc.fullscreenElement ? doc.exitFullscreen() : root.requestFullscreen().catch(() => undefined))) : null;
+    if (controls && doc.fullscreenEnabled) button("dt-full", words.full, "full", controls, () => void (doc.fullscreenElement ? doc.exitFullscreen() : root.requestFullscreen().catch(() => undefined)));
     if (controls && count) controls.append(count);
     const nextButton = controls && button("dt-next dt-main", words.next, "next", controls, () => next());
 
@@ -214,9 +222,11 @@ export function makePlayer(stage: Stage, ways: Ways) {
 
     /** Measures the sign and puts everything in its place. */
     function arrange(): Layout {
-      root.toggleAttribute("data-narrow", stage.signRoom(width, show.look) === width);
+      const speaks = show.stops.some(({ title, note, spots }) => title || note || spots.length > 1 || spots.some(({ label }) => label));
+      const plan = { width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: 0, signH: 0, whole, right: show.right, words: speaks, side: options.side };
+      const most = stage.signRoom(plan);
+      root.toggleAttribute("data-narrow", most === width);
       root.toggleAttribute("data-tiny", width < 330);
-      const most = stage.signRoom(width, show.look);
       sign.style.maxWidth = `${most}px`;
       sign.style.width = most === width ? `${width}px` : "";
       // Long texts and long lists scroll on their sign instead of running off the screen.
@@ -229,22 +239,23 @@ export function makePlayer(stage: Stage, ways: Ways) {
         if (isTall) body.setAttribute(name, value);
         else body.removeAttribute(name);
       }
-      const isEmpty = sign.hasAttribute("data-empty");
-      const plan = stage.arrange({ width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: isEmpty ? 0 : sign.offsetWidth, signH: isEmpty ? 0 : sign.offsetHeight, whole });
-      const { left, top, w, h, bar: over, edge } = plan;
-      reach.hidden = !plan.cropped || !!options.whole;
+      if (!sign.hasAttribute("data-empty")) [plan.signW, plan.signH] = [sign.offsetWidth, sign.offsetHeight];
+      const made = stage.arrange(plan);
+      const { left, top, w, h, bar: over, edge } = made;
+      reach.hidden = !made.cropped || !!options.whole;
       reach.style.top = `${top + h - 52}px`;
       // On the picture, or beside it when it is too slim to carry a button.
-      reach.style.insetInlineEnd = `${Math.max(4, w < 200 ? left - 56 : left + 8)}px`;
+      const beyond = show.right ? left : width - left - w;
+      reach.style.insetInlineEnd = `${Math.max(4, w < 200 ? beyond - 56 : beyond + 8)}px`;
       windowBox.style.cssText = `left:${left - edge}px;top:${top - over - edge}px;width:${w + 2 * edge}px;height:${h + over + 2 * edge}px;--dt-bar:${over}px;--dt-edge:${edge}px`;
-      return plan;
+      return made;
     }
 
     /** Puts everything where it belongs after this many milliseconds. */
     function paint(time: number, from: View | null, hold: Point | null) {
       const stop = show.stops[at];
       const part = stage.moment(time);
-      const { left, top, w, h, to, points, stand, signW, signH } = layout;
+      const { left, top, w, h, to, points, stand, light } = layout;
       const now = from ? stage.between(from, to, part.camera) : to;
       view = now;
       shown = stop;
@@ -271,11 +282,12 @@ export function makePlayer(stage: Stage, ways: Ways) {
         const inside = point.x > left - 2 && point.x < left + w + 2 && point.y > top - 2 && point.y < top + h + 2;
         (mark as HTMLElement).style.cssText = `transform:translate(${point.x}px,${point.y}px) scale(${0.4 + 0.6 * part.mark});opacity:${inside ? part.mark : 0}`;
       });
-      const radius = Math.min(76, w * 0.16);
-      const dim = points.length && show.look !== "subtitles" ? show.dim * part.dim : show.dim * 0.6 * part.dim;
-      shade.style.opacity = String(points.length ? dim : 0);
-      const holes = live.map(({ x, y }) => `M${x - left - radius} ${y - top}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 ${-radius * 2} 0Z`).join("");
-      shadePath.setAttribute("d", `M0 0H${w}V${h}H0Z${holes}`);
+      shade.style.opacity = String(points.length ? stage.shadeOf(show.look, show.dim) * part.dim : 0);
+      while (lights.children.length > live.length) lights.lastElementChild?.remove();
+      live.forEach(({ x, y }, index) => {
+        const hole = lights.children[index] ?? draw("circle", {}, lights);
+        for (const [name, value] of Object.entries({ cx: x - left, cy: y - top, r: light })) hole.setAttribute(name, String(value));
+      });
       const target = points[0];
       if (show.pointer && target) {
         const start = hold ?? { x: left + w * 0.62, y: top + h * 0.94 };
@@ -288,17 +300,16 @@ export function makePlayer(stage: Stage, ways: Ways) {
         pointer.style.opacity = "0";
       }
       if (stand) {
-        const { left: x, top: y, side, tip } = stand;
+        const { left: x, top: y, side } = stand;
         const away = (1 - part.sign) * 10;
         sign.style.transform = `translate(${x + (side === "right" ? away : side === "left" ? -away : 0)}px,${y + (side === "bottom" || side === "none" ? away : side === "top" ? -away : 0)}px)`;
         sign.style.opacity = String(part.sign);
         sign.style.visibility = part.sign ? "visible" : "hidden";
-        if (show.look === "callout" && side !== "none" && !layout.narrow && target) {
-          const ends: Record<string, string> = { right: `${x} ${y + tip}`, left: `${x + signW} ${y + tip}`, bottom: `${x + tip} ${y}`, top: `${x + tip} ${y + signH}` };
-          leaderPath.setAttribute("d", `M${target.x} ${target.y}L${ends[side]}`);
-          leader.style.opacity = String(part.sign);
-        } else leader.style.opacity = "0";
-      } else leader.style.opacity = "0";
+      }
+      // The line runs from the marker to its sign.
+      const line = stand?.line;
+      leader.style.opacity = line && target && part.sign ? "1" : "0";
+      if (line && target) for (const path of leaderPaths) path.setAttribute("d", `M${target.x} ${target.y}L${target.x + (line.x - target.x) * part.sign} ${target.y + (line.y - target.y) * part.sign}`);
     }
 
     function shape() {
@@ -481,6 +492,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
         const isLast = ended || ways.lead(show.stops, at) < 0;
         nextButton.lastElementChild!.textContent = isLast ? words.again : words.next;
         nextButton.toggleAttribute("data-again", isLast);
+        nextButton.querySelector("path")?.setAttribute("d", icons[isLast ? "again" : "next"]);
       }
       drawPlay();
       if (moving) run();

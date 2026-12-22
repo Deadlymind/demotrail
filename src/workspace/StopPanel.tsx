@@ -93,8 +93,8 @@ function Part({ title, action, children }: { title: string; action?: ReactNode; 
   );
 }
 
-/** Everything about the chosen stop: its words, its markers, its covers and what the presenter should not forget. */
-export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind; onKind: (kind: CoverKind) => void }) {
+/** Everything about the chosen stop: its words, its markers, its covers and what the presenter should not forget. Without `words` they stand elsewhere. */
+export function StopPanel({ tour, kind, onKind, words }: { tour: Tour; kind: CoverKind; onKind: (kind: CoverKind) => void; words: boolean }) {
   const { trail, at, screen, pin, cover } = tour;
   if (!screen) return null;
   const { spots, covers } = screen;
@@ -127,16 +127,18 @@ export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind;
         </button>
       </div>
 
-      <div className="part">
-        <label className="labelled">
-          <span>{t("Title")}</span>
-          <input id="stop-title" className="field" data-user-content="" value={screen.title} maxLength={limits.title} placeholder={t("Stop {number}", { number: at + 1 })} onChange={(event) => tour.editScreen({ title: event.currentTarget.value }, "title")} />
-        </label>
-        <label className="labelled">
-          <span>{t("Text")}</span>
-          <textarea id="stop-note" className="field" data-user-content="" value={screen.note} maxLength={limits.note} rows={3} placeholder={t("What should people notice here?")} onChange={(event) => tour.editScreen({ note: event.currentTarget.value }, "note")} />
-        </label>
-      </div>
+      {words ? (
+        <div className="part">
+          <label className="labelled">
+            <span>{t("Title")}</span>
+            <input id="stop-title" className="field" data-user-content="" value={screen.title} maxLength={limits.title} placeholder={t("Stop {number}", { number: at + 1 })} onChange={(event) => tour.editScreen({ title: event.currentTarget.value }, "title")} />
+          </label>
+          <label className="labelled">
+            <span>{t("Text")}</span>
+            <textarea id="stop-note" className="field" data-user-content="" value={screen.note} maxLength={limits.note} rows={3} placeholder={t("What should people notice here?")} onChange={(event) => tour.editScreen({ note: event.currentTarget.value }, "note")} />
+          </label>
+        </div>
+      ) : null}
 
       <Part
         title={t("Markers")}

@@ -25,13 +25,14 @@ export async function filmOf(show: Show, width: number, height: number) {
   return makeFilm(show, { width, height, font: pageFont(), says: playerWords() });
 }
 
-/** One stop as a still picture. Without its sign it is the covered screenshot and nothing else. */
-export async function stillOf(show: Show, at: number, dressed: boolean): Promise<HTMLCanvasElement> {
+/** What is in a still picture: the whole screen with its sign, the part a visitor sees up close, or the covered screenshot and nothing else. */
+export type Cut = "whole" | "close" | "plain";
+export async function stillOf(show: Show, at: number, cut: Cut): Promise<HTMLCanvasElement> {
   const stop = show.stops[at];
   const board = document.createElement("canvas");
   const scale = Math.min(1, 1920 / stop.w);
   const [w, h] = [Math.round(stop.w * scale), Math.round(stop.h * scale)];
-  if (!dressed) {
+  if (cut === "plain") {
     const { loadImage } = await import("@/engine/pictures");
     board.width = w;
     board.height = h;
@@ -41,7 +42,8 @@ export async function stillOf(show: Show, at: number, dressed: boolean): Promise
   // Away from the other stops, a choice without words of its own still says where it leads.
   const several = stop.spots.length > 1;
   const spots = stop.spots.map((spot) => (several ? { ...spot, label: caption(show.stops, at, spot, playerWords()) } : spot));
-  const alone = { ...show, line: false, pointer: false, stops: [{ ...stop, spots }] };
+  const zoom = cut === "whole" ? 1 : (stop.zoom ?? show.zoom);
+  const alone = { ...show, line: false, pointer: false, zoom, stops: [{ ...stop, zoom, spots }] };
   const isTall = stop.h > stop.w;
   board.width = isTall ? 1200 : 1920;
   board.height = isTall ? Math.round(Math.min(2.1, Math.max(1.3, stop.h / stop.w + 0.35)) * 1200) : Math.round(Math.max(0.56, Math.min(0.8, stop.h / stop.w + 0.04)) * 1920);

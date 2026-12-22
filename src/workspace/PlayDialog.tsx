@@ -6,7 +6,7 @@ import type { Player, PlayerState } from "@/engine/player";
 import { playerCss } from "@/engine/player-css";
 import { player } from "@/engine/run";
 import type { Trail } from "@/engine/trail";
-import { locale, t } from "@/i18n";
+import { locale, rtl, t } from "@/i18n";
 import { toast } from "@/kit";
 import { nameOf } from "@/ui/RouteMap";
 import { explain } from "@/ui/problems";
@@ -101,8 +101,9 @@ export function PlayDialog({ trail, onClose }: { trail: Trail; onClose: () => vo
     page.addEventListener("pagehide", () => setOther(null));
     // The clicker works no matter which of the two windows is in front.
     page.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") run.current?.next();
-      else if (event.key === "ArrowLeft" || event.key === "PageUp") run.current?.back();
+      const [on, back] = rtl() ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+      if (event.key === on || event.key === "PageDown" || event.key === " ") run.current?.next();
+      else if (event.key === back || event.key === "PageUp") run.current?.back();
     });
     setOther(page);
   };

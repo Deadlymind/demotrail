@@ -7,12 +7,13 @@ export type Side = "right" | "left" | "bottom" | "top" | "none";
 export type Point = { x: number; y: number };
 export type View = Point & { scale: number };
 export type Size = { w: number; h: number };
-export type Stand = { left: number; top: number; side: Side; tip: number };
+/** Where a sign stands, on which side of its marker, and where on that side its point is. */
+export type Stand = { left: number; top: number; side: Side; tip: number; /** The far end of the line that comes from the marker. */ line: Point | null };
 
 export type Scene = {
   width: number;
   height: number;
-  stop: { w: number; h: number; spots: readonly Point[] };
+  stop: Size & { spots: readonly Point[] };
   look: string;
   frame: string;
   zoom: number;
@@ -21,18 +22,31 @@ export type Scene = {
   signH: number;
   /** The whole picture instead of the part around the marker, on a narrow screen. */
   whole?: boolean;
+  /** Read from right to left. */
+  right?: boolean;
+  /** False for a tour without a single word: no room is kept for signs. */
+  words?: boolean;
+  /** Free space at the two ends, where the picture or its sign moves to the side. */
+  side?: number;
   /** How large everything is that does not depend on the picture. */
   unit?: number;
 };
-export type Layout = Box & {
-  w: number;
-  h: number;
-  /** The bar above and the edge around the picture. */
-  bar: number;
-  edge: number;
-  narrow: boolean;
-  /** There is more of the picture than the window shows. */
-  cropped: boolean;
+/** The window with the picture in it. */
+export type Opening = Box &
+  Size & {
+    /** The bar above and the edge around the picture. */
+    bar: number;
+    edge: number;
+    narrow: boolean;
+    /** There is more of the picture than the window shows. */
+    cropped: boolean;
+    /** How far the light around a marker reaches. */
+    light: number;
+    /** On how many sides of the picture there is room for a sign, and how wide it may be there. */
+    fields: number;
+    beside: number;
+  };
+export type Layout = Opening & {
   to: View;
   points: Point[];
   stand: Stand | null;
@@ -76,90 +90,174 @@ export function makeStage() {
 
   const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+  /** How far a point is from a box. 0 inside it. */
+  const distance = ({ x, y }: Point, box: Box) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+
+  /** How far the point of a sign sticks out: to the side, or up and down. */
+  const pointOf = (look: string, upright: boolean, unit: number) => (look === "signpost" ? (upright ? 18 : 26) : look === "bubble" ? 12 : 0) * unit;
+
+  type Case = { room: Box; picture: Box; markers: readonly Point[]; light: number; w: number; h: number; look: string; right: boolean; fields: number; unit: number };
+
   /**
-   * Finds a place for a sign of this size. One marker: beside it, pointing at
-   * it, on the side where it covers the least of the picture. Several markers
-   * or none: beside the picture, in a corner or at an edge, away from all of
-   * them. Without a marker it is a caption and prefers the lower edge.
+   * Finds a place for a sign of this size. Where there is room it stands beside
+   * the picture and covers nothing of it. Otherwise it stands in the picture,
+   * outside the light around the marker. Several markers have it in a corner,
+   * away from all of them, and without a marker it always has the same corner.
    */
-  function place(room: Box, picture: Box, markers: readonly Point[], w: number, h: number, gap: number): Stand {
-    const inside = (left: number, top: number): Box => {
+  function place({ room, picture, markers, light, w, h, look, right, fields, unit }: Case): Stand {
+    const boxAt = (left: number, top: number): Box => {
       const l = clamp(left, room.left, room.right - w);
       const t = clamp(top, room.top, room.bottom - h);
       return { left: l, top: t, right: l + w, bottom: t + h };
     };
+    const [long, short] = [pointOf(look, false, unit), pointOf(look, true, unit)];
+    const middle = { x: markers.reduce((sum, { x }) => sum + x, 0) / markers.length, y: markers.reduce((sum, { y }) => sum + y, 0) / markers.length };
+    /** The sign with its point towards its marker. The line ends a little inside the sign, which lies on top of it. */
+    const facing = (side: Side, { left, top }: Box): Stand => {
+      const upright = side === "top" || side === "bottom";
+      const tip = upright ? clamp(middle.x - left, 22 * unit, w - 22 * unit) : clamp(middle.y - top, 14 * unit, h - 14 * unit);
+      const into = 9 * unit;
+      const ends: Record<Side, Point | null> = { none: null, right: { x: left - long + into, y: top + tip }, left: { x: left + w + long - into, y: top + tip }, bottom: { x: left + tip, y: top - short + into }, top: { x: left + tip, y: top + h + short - into } };
+      return { left, top, side, tip, line: ends[side] };
+    };
+    const still = ({ left, top }: Box, line: Point | null = null): Stand => ({ left, top, side: "none", tip: 0, line });
+
+    if (fields) {
+      const first: Side = right ? "right" : "left";
+      // Between two fields the sign takes the one its marker is closer to.
+      const side: Side = fields === 1 || !markers.length ? first : middle.x < (picture.left + picture.right) / 2 ? "left" : "right";
+      const left = fields === 1 ? (right ? room.right : room.left) : side === "left" ? picture.left - 18 * unit - long - w : picture.right + 18 * unit + long;
+      const box = boxAt(left, markers.length ? middle.y - h / 2 : picture.bottom - 24 * unit - h);
+      return markers.length === 1 ? facing(side, box) : still(box);
+    }
+
+    const gap = light + 8 * unit;
+    /** What it costs to stand here: every part of the picture that is covered, and far more for the light of a marker. */
+    const cost = (box: Box, more: number) => overlap(box, picture) + more * unit * unit + markers.reduce((sum, marker) => sum + Math.max(0, gap - distance(marker, box)) * 4000 * unit, 0);
+    const cheapest = <T extends { box: Box; more: number }>(list: readonly T[]) => list.reduce((one, other) => (cost(other.box, other.more) < cost(one.box, one.more) ? other : one));
     if (markers.length === 1) {
-      const [{ x, y }] = markers;
-      const spots: { side: Side; fits: boolean; box: Box }[] = [
-        { side: "right", fits: x + gap + w <= room.right, box: inside(x + gap, y - h / 2) },
-        { side: "left", fits: x - gap - w >= room.left, box: inside(x - gap - w, y - h / 2) },
-        { side: "bottom", fits: y + gap + h <= room.bottom, box: inside(x - w / 2, y + gap) },
-        { side: "top", fits: y - gap - h >= room.top, box: inside(x - w / 2, y - gap - h) },
+      const { x, y } = middle;
+      const sides: { side: Side; fits: boolean; box: Box; more: number }[] = [
+        { side: "right", fits: x + gap + long + w <= room.right, box: boxAt(x + gap + long, y - h / 2), more: 0 },
+        { side: "left", fits: x - gap - long - w >= room.left, box: boxAt(x - gap - long - w, y - h / 2), more: 0 },
+        { side: "bottom", fits: y + gap + short + h <= room.bottom, box: boxAt(x - w / 2, y + gap + short), more: 4000 },
+        { side: "top", fits: y - gap - short - h >= room.top, box: boxAt(x - w / 2, y - gap - short - h), more: 4000 },
       ];
-      const beside = spots.filter((spot) => spot.fits && spot.side !== "bottom" && spot.side !== "top");
-      const fitting = beside.length ? beside : spots.filter((spot) => spot.fits);
-      const [best] = fitting.sort((a, b) => overlap(a.box, picture) - overlap(b.box, picture));
-      if (best) {
-        const upright = best.side === "right" || best.side === "left";
-        return { left: best.box.left, top: best.box.top, side: best.side, tip: upright ? clamp(y - best.box.top, 14, h - 14) : clamp(x - best.box.left, 22, w - 22) };
+      const fitting = sides.filter(({ fits }) => fits);
+      if (fitting.length) {
+        const { side, box } = cheapest(fitting);
+        return facing(side, box);
       }
     }
-    // Next to the picture when there is room, not at the far end of a wide screen.
-    const [left, middle, right] = [picture.left - gap / 2 - w, (room.left + room.right - w) / 2, picture.right + gap / 2];
-    const beside = [left, right].map((x) => inside(x, (room.top + room.bottom - h) / 2));
-    const [below, above] = [room.bottom, room.top].map((y) => [left, right, middle].map((x) => inside(x, y)));
-    const isCaption = !markers.length && beside.every((box) => overlap(box, picture) > 0);
-    const corners = isCaption ? [...below, ...beside, ...above] : [...beside, ...below, ...above];
-    const cost = (box: Box) => overlap(box, picture) + markers.reduce((sum, { x, y }) => sum + 60 * overlap(box, { left: x - gap, right: x + gap, top: y - gap, bottom: y + gap }), 0);
-    const best = corners.reduce((one, other) => (cost(other) < cost(one) - 1 ? other : one));
-    return { left: best.left, top: best.top, side: "none", tip: 0 };
+    const far = 24 * unit;
+    const [l, r, t, b] = [picture.left + far, picture.right - far - w, picture.top + far, picture.bottom - far - h];
+    const [start, end] = right ? [r, l] : [l, r];
+    const corners = [
+      [start, b],
+      [end, b],
+      [start, t],
+      [end, t],
+      [(l + r) / 2, b],
+      [(l + r) / 2, t],
+      [start, (t + b) / 2],
+      [end, (t + b) / 2],
+    ].map(([left, top], index) => ({ box: boxAt(left, top), more: index * 40 }));
+    const { box } = markers.length ? cheapest(corners) : corners[0];
+    return still(box, markers.length === 1 ? { x: clamp(middle.x, box.left + far, box.right - far), y: clamp(middle.y, box.top + far, box.bottom - far) } : null);
   }
 
   const isNarrow = (width: number, unit = 1) => width < 640 * unit;
-  /** The most room a sign may take in its line of reading. */
-  const signRoom = (width: number, look: string, unit = 1) => (isNarrow(width, unit) ? width : look === "subtitles" ? Math.min(760 * unit, width - 48 * unit) : Math.min(360 * unit, width * 0.4));
 
-  /** Puts window, camera and sign in their places. */
-  function arrange({ width, height, stop, look, frame, zoom, signW, signH, whole = false, unit = 1 }: Scene): Layout {
+  /** How large the picture is, where its window stands and what is left beside it. */
+  function open({ width, height, stop, look, frame, signH, whole = false, right = false, words = true, side = 20, unit = 1 }: Scene): Opening & { fit: number; base: number } {
     const narrow = isNarrow(width, unit);
     const browser = frame === "Browser";
     const edge = (frame === "Phone" ? (narrow ? 6 : 10) : browser ? 1 : 0) * unit;
     const bar = (browser ? (narrow ? 22 : 30) : 0) * unit;
-    const deep = (look === "signpost" ? 18 : look === "bubble" ? 12 : 0) * unit;
-    const below = narrow && signH ? signH + deep + 10 * unit : 0;
-    const roomW = width - 2 * edge;
+    const below = narrow && signH ? signH + pointOf(look, true, unit) + 10 * unit : 0;
     const roomH = Math.max(120 * unit, height - below - bar - 2 * edge);
-    const fit = Math.min(roomW / stop.w, roomH / stop.h);
     // On a phone a whole desktop picture would be a stamp, and a long page
     // would be a thread on any screen. The window shows the part around the
     // marker instead, and a button shows the rest.
     const long = isLong(stop);
-    const page = Math.min(roomW, roomH * (frame === "Phone" ? 0.49 : 1.6), Math.max(stop.w, 480) * unit) / stop.w;
-    const wanted = narrow ? Math.max(roomW / stop.w, roomH / stop.h) : long ? page : fit;
-    const count = stop.spots.length;
     const span = (list: readonly number[]) => (Math.max(...list) - Math.min(...list)) / 100;
-    const together = count > 1 ? Math.min((roomW - 70 * unit) / (span(stop.spots.map((spot) => spot.x)) * stop.w + 1), (roomH - 70 * unit) / (span(stop.spots.map((spot) => spot.y)) * stop.h + 1)) : Number.POSITIVE_INFINITY;
-    const near = clamp(wanted, fit, Math.max(fit, Math.min(long ? wanted : fit * 2.6, together)));
-    const cropped = near > fit * 1.08;
-    const isWhole = whole && cropped;
-    const base = isWhole ? fit : near;
-    const w = Math.min(roomW, stop.w * base);
-    const h = Math.min(roomH, stop.h * base);
-    const left = (width - w) / 2;
+    const size = (roomW: number) => {
+      const fit = Math.min(roomW / stop.w, roomH / stop.h);
+      const page = Math.min(roomW, roomH * (frame === "Phone" ? 0.49 : 1.6), Math.max(stop.w, 480) * unit) / stop.w;
+      const wanted = narrow ? Math.max(roomW / stop.w, roomH / stop.h) : long ? page : fit;
+      const together = stop.spots.length > 1 ? Math.min((roomW - 70 * unit) / (span(stop.spots.map((spot) => spot.x)) * stop.w + 1), (roomH - 70 * unit) / (span(stop.spots.map((spot) => spot.y)) * stop.h + 1)) : Number.POSITIVE_INFINITY;
+      const near = clamp(wanted, fit, Math.max(fit, Math.min(long ? wanted : fit * 2.6, together)));
+      const cropped = near > fit * 1.08;
+      const base = whole && cropped ? fit : near;
+      return { fit, base, cropped, w: Math.min(roomW, stop.w * base), h: Math.min(roomH, stop.h * base) };
+    };
+
+    let shown = size(width - 2 * edge);
+    let fields = 0;
+    let beside = 0;
+    const margin = side * unit;
+    if (!narrow && words && look !== "subtitles") {
+      // Words stand beside the picture. It moves to the end of the window for them,
+      // and gives up to a fifth of its width when there would not be enough room.
+      const air = 18 * unit + pointOf(look, false, unit);
+      const needs = 220 * unit + air;
+      const most = width - 2 * edge - 2 * margin - needs;
+      const smaller = shown.w <= most ? shown : size(Math.max(1, most));
+      if (smaller.w >= shown.w * 0.8) {
+        shown = smaller;
+        const free = width - 2 * edge - 2 * margin - shown.w;
+        fields = free / 2 >= needs ? 2 : 1;
+        beside = free / fields - air;
+      }
+    }
+    const { w, h } = shown;
+    const left = fields === 1 ? (right ? margin + edge : width - margin - edge - w) : (width - w) / 2;
     const top = narrow ? bar + edge : (height - bar - h) / 2 + bar;
-    const middle = count ? { x: stop.spots.reduce((sum, spot) => sum + spot.x, 0) / count, y: stop.spots.reduce((sum, spot) => sum + spot.y, 0) / count } : { x: 50, y: long ? 0 : 50 };
+    return { ...shown, left, top, right: left + w, bottom: top + h, bar, edge, narrow, light: Math.min(76 * unit, w * 0.16), fields, beside };
+  }
+
+  /** Puts window, camera and sign in their places. */
+  function arrange(scene: Scene): Layout {
+    const { width, height, stop, look, zoom, signW, signH, whole = false, right = false, side = 20, unit = 1 } = scene;
+    const { fit, base, ...opening } = open(scene);
+    const { left, top, w, h, narrow, cropped, edge, light, fields } = opening;
+    const count = stop.spots.length;
+    const middle = count ? { x: stop.spots.reduce((sum, spot) => sum + spot.x, 0) / count, y: stop.spots.reduce((sum, spot) => sum + spot.y, 0) / count } : { x: 50, y: isLong(stop) ? 0 : 50 };
     // Several markers have to be seen together, so the camera stays back. On a
     // phone the part around the marker is close already and comes no closer.
-    const closer = count !== 1 || isWhole ? base : narrow ? Math.max(base, fit * zoom) : base * zoom;
+    const closer = count !== 1 || (whole && cropped) ? base : narrow ? Math.max(base, fit * zoom) : base * zoom;
     const to = camera(w, h, stop, closer, middle.x / 100, middle.y / 100);
     const points = stop.spots.map((spot) => ({ x: left + to.x + (spot.x / 100) * stop.w * to.scale, y: top + to.y + (spot.y / 100) * stop.h * to.scale }));
-    const box = { left, top, right: left + w, bottom: top + h };
     let stand: Stand | null = null;
-    if (signH && narrow) stand = { left: 0, top: top + h + edge + 10 * unit + deep, side: count === 1 ? "bottom" : "none", tip: count ? clamp(points[0].x, 24 * unit, width - 24 * unit) : 0 };
-    else if (signH && look === "subtitles") stand = { left: (width - signW) / 2, top: Math.min(height - signH - 12 * unit, top + h - signH - 24 * unit), side: "none", tip: 0 };
-    else if (signH) stand = place({ left: 8 * unit, top: 8 * unit, right: width - 8 * unit, bottom: height - 8 * unit }, { ...box, top: top - bar }, points, signW, signH, 52 * unit);
-    return { ...box, w, h, bar, edge, narrow, cropped, to, points, stand, signW, signH };
+    if (signH && narrow) stand = { left: 0, top: top + h + edge + 10 * unit + pointOf(look, true, unit), side: count === 1 ? "bottom" : "none", tip: count ? clamp(points[0].x, 24 * unit, width - 24 * unit) : 0, line: null };
+    else if (signH && look === "subtitles") {
+      // At the lower edge, like in the cinema, or at the upper one when a marker is down there.
+      const at = (width - signW) / 2;
+      const [low, high] = [Math.min(height - signH - 12 * unit, top + h - signH - 24 * unit), top + 24 * unit];
+      const hides = (y: number) => points.filter((point) => distance(point, { left: at, top: y, right: at + signW, bottom: y + signH }) < 34 * unit).length;
+      stand = { left: at, top: hides(low) > hides(high) ? high : low, side: "none", tip: 0, line: null };
+    } else if (signH) {
+      const [ends, air] = [fields ? side * unit : 8 * unit, 8 * unit];
+      stand = place({ room: { left: ends, top: air, right: width - ends, bottom: height - air }, picture: opening, markers: points, light, w: signW, h: signH, look, right, fields, unit });
+    }
+    return { ...opening, to, points, stand, signW, signH };
   }
+
+  /** The most room a sign may take in its line of reading. On a narrow screen it has all of it. */
+  function signRoom(scene: Scene): number {
+    const { width, look, unit = 1 } = scene;
+    const { narrow, beside, w, points, light } = arrange({ ...scene, signW: 0, signH: 0 });
+    if (narrow) return width;
+    if (look === "subtitles") return Math.min(760 * unit, width - 48 * unit);
+    if (beside) return Math.min(360 * unit, beside);
+    // On the picture it has to fit beside the light of its marker.
+    const [first] = points;
+    const free = points.length === 1 ? Math.max(first.x, width - first.x) - light - pointOf(look, false, unit) - 16 * unit : width;
+    return clamp(points.length ? Math.min(width * 0.4, free) : w * 0.4, 200 * unit, 360 * unit);
+  }
+
+  /** The subtitles have a picture that is darker only a little: they need no light on them. */
+  const shadeOf = (look: string, dim: number) => (look === "subtitles" ? dim * 0.6 : dim);
 
   /**
    * Where the camera sets out for the next stop: from where it is, when the new
@@ -207,7 +305,7 @@ export function makeStage() {
    * `line` the white line inside its edge. A signpost ends in a point on the
    * side of its marker, a bubble in a small tail.
    */
-  function outline(look: string, side: Side, w: number, h: number, tip: number, unit = 1, deep = (side === "top" || side === "bottom" ? 18 : 26) * unit): { shape: string; line: string } {
+  function outline(look: string, side: Side, w: number, h: number, tip: number, unit = 1, deep = pointOf(look, side === "top" || side === "bottom", unit)): { shape: string; line: string } {
     const corners: Corner[] = [
       [0, 0],
       [w, 0],
@@ -219,7 +317,7 @@ export function makeStage() {
     if (look === "callout" || look === "subtitles") return { shape: rounded(corners, [0, 0, 0, 0].map(() => 2 * unit)), line: "" };
     if (look === "bubble") {
       const r = 18 * unit;
-      const [half, long] = [10 * unit, 12 * unit];
+      const [half, long] = [10 * unit, deep];
       const tails: Record<Side, Corner[]> = {
         none: [],
         bottom: [
@@ -280,7 +378,7 @@ export function makeStage() {
     return light(background) / light(dark) > 1.05 / light(background) ? dark : "#ffffff";
   }
 
-  return { clamp, ease, camera, isLong, isAlike, between, travel, place, signRoom, arrange, depart, outline, moment, passage, pace, ink };
+  return { clamp, ease, camera, isLong, isAlike, between, travel, distance, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink };
 }
 export type Stage = ReturnType<typeof makeStage>;
-export const { ease, camera, isLong, isAlike, between, travel, place, signRoom, arrange, depart, outline, moment, passage, pace, ink } = makeStage();
+export const { ease, camera, isLong, isAlike, between, travel, distance, signRoom, arrange, depart, shadeOf, outline, moment, passage, pace, ink } = makeStage();

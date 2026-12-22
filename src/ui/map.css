@@ -144,6 +144,38 @@ button.map-stop:focus-visible .map-plate {
   background: var(--edge);
 }
 
+/* The whole tour in little: only numbers on their lines. */
+.map[data-numbers] .map-plate {
+  display: grid;
+  place-items: center;
+  border-width: 3px;
+  border-radius: 50%;
+  background: var(--sheet);
+}
+.map[data-numbers] .map-plate b {
+  position: static;
+  min-width: 0;
+  height: auto;
+  padding: 2px 0 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+.map[data-numbers] .map-stop[aria-pressed="true"] .map-plate {
+  background: var(--yellow);
+}
+.map[data-numbers] .map-stop[aria-pressed="true"] .map-plate b {
+  color: var(--night);
+}
+.map[data-numbers] .map-line {
+  stroke-width: 5;
+}
+.map[data-numbers] [data-state="closed"] .map-line,
+.map[data-numbers] [data-state="lost"] .map-line {
+  stroke-width: 3;
+}
+
 /* The knob of a line. It shows up where the pointer or the keyboard is. */
 .map-knob {
   position: absolute;

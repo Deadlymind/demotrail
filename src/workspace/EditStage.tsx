@@ -24,7 +24,7 @@ type Grip = { pin: number; id: number; x: number; y: number; scrolled: number; f
  * player: only the camera stays back while places are chosen, and it comes
  * closer when `near` is set, to judge the look.
  */
-export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; onWords: (field: "title" | "note" | "label") => void }) {
+export function EditStage({ tour, near, onWords, onTip }: { tour: Tour; near: boolean; onWords: (field: "title" | "note" | "label") => void; /** Hears where the marker is, from the left edge of the window. */ onTip?: (x: number | null) => void }) {
   const { trail, at, pin, screen } = tour;
   const lang = useLocale();
   const room = useRef<HTMLDivElement>(null);
@@ -74,6 +74,17 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
     },
     [],
   );
+  const single = screen?.spots[Math.max(0, pin)];
+  useEffect(() => {
+    if (!room.current || !onTip || !dressed) return;
+    // The player measures itself first, then its picture can be asked.
+    const watch = new ResizeObserver(() => {
+      const [from, to] = [0, 100].map((x) => run.current?.player.locate(x, 0, true));
+      onTip(single && from && to ? ((single.x - from.x) / (to.x - from.x)) * 100 : null);
+    });
+    watch.observe(room.current);
+    return () => watch.disconnect();
+  }, [onTip, dressed, single]);
 
   const markOf = (target: EventTarget) => {
     const mark = (target as HTMLElement).closest(".dt-mark");

@@ -20,7 +20,8 @@ export const themes: readonly (Dress & { name: string })[] = [
   { name: "Cinema", look: "subtitles", ground: "dark", sign: "#0a1b3d", accent: "#ffc400" },
 ];
 
-const papers: Record<Ground, (sign: string) => string> = { light: () => "#eef3fc", dark: () => "#0a1430", sign: (sign) => sign };
+/** What the picture and its signs stand on. */
+export const papers: Record<Ground, (sign: string) => string> = { light: () => "#eef3fc", dark: () => "#0a1430", sign: (sign) => sign };
 
 /** A small sign beside a marker, in the colours of a tour. */
 export function Sample({ look, ground, sign, accent }: Dress) {
@@ -99,8 +100,8 @@ export function LookPanel({ tour }: { tour: Tour }) {
       <div className="part">
         <Colour label={t("Colour of the markers")} value={trail.accent} swatches={markers} onChange={(accent) => tour.look({ accent }, "accent")} />
         {trail.look === "callout" && trail.ground !== "sign" ? null : <Colour label={t("Colour of the signs")} value={trail.sign} swatches={plates} onChange={(sign) => tour.look({ sign }, "sign")} />}
-        <Choice legend={t("Background")} name="ground" value={trail.ground} options={grounds.map((value) => ({ value, label: groundNames[value] }))} onChange={(ground) => tour.look({ ground })} />
-        <Choice legend={t("Frame")} name="frame" value={trail.frame} options={frames.map((value) => ({ value, label: frameNames[value] }))} onChange={(frame) => tour.look({ frame })} />
+        <Choice even legend={t("Background")} name="ground" value={trail.ground} options={grounds.map((value) => ({ value, label: groundNames[value] }))} onChange={(ground) => tour.look({ ground })} />
+        <Choice even legend={t("Frame")} name="frame" value={trail.frame} options={frames.map((value) => ({ value, label: frameNames[value] }))} onChange={(frame) => tour.look({ frame })} />
       </div>
       <div className="part">
         <Range label={t("How close the picture comes")} unit="×" min={1} max={2.5} step={0.05} value={trail.zoom} onChange={(zoom) => tour.look({ zoom: Math.round(zoom * 100) / 100 }, "zoom")} />

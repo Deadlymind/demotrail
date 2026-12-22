@@ -9,10 +9,10 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(max(400px, 40vw), 1fr);
+  grid-template-rows: auto auto minmax(max(400px, min(40vw, 700px)), 1fr);
   min-height: min(calc(100svh - 84px), 1080px);
   margin-inline: 20px;
-  padding: clamp(32px, 4svh, 48px) max(clamp(28px, 4.4vw, 72px), calc((100% - 1380px) / 2)) clamp(26px, 3.2svh, 38px);
+  padding: clamp(32px, 4svh, 48px) max(clamp(28px, 4.4vw, 72px), calc((100% - 1600px) / 2)) clamp(26px, 3.2svh, 38px);
   border-radius: 34px;
   background: var(--blue);
   box-shadow:
@@ -93,7 +93,7 @@
 .hero-line li button {
   position: relative;
   display: grid;
-  gap: 7px;
+  gap: 15px;
   justify-items: start;
   width: 100%;
   min-height: 44px;
@@ -177,13 +177,15 @@
   background: #ffd23d;
 }
 
+/* The picture, which is 16 to 10, stands at the end of the line. The field before it is kept for its sign. */
 .hero-scene {
+  --wide: min(160cqh, 100cqw - 264px);
   position: relative;
   min-height: 0;
   margin-top: 14px;
   container-type: size;
 }
-/* The two buttons sit on the edges of the picture, which is 16 to 10. */
+/* The two buttons sit on the edges of the picture. */
 .hero-step {
   position: absolute;
   top: 34%;
@@ -197,10 +199,10 @@
   color: var(--blue);
 }
 .hero-step[data-way="back"] {
-  inset-inline-start: max(-14px, calc(50cqw - 80cqh - 28px));
+  inset-inline-start: calc(100cqw - var(--wide) - 28px);
 }
 .hero-step[data-way="next"] {
-  inset-inline-end: max(-14px, calc(50cqw - 80cqh - 28px));
+  inset-inline-end: -28px;
 }
 .hero-step:hover:not(:disabled) {
   background: var(--wash);
@@ -211,7 +213,7 @@
 .hero-step:disabled {
   visibility: hidden;
 }
-[dir="rtl"] .hero-step svg {
+[dir="rtl"] .hero-step svg:not(.lucide-rotate-ccw) {
   transform: scaleX(-1);
 }
 .hero-stage {
@@ -227,15 +229,20 @@
   --dt-font: var(--type);
   background: none;
 }
+.hero-player.dt:not([data-narrow]) .dt-title {
+  font-size: 28px;
+}
+.hero-player.dt:not([data-narrow]) .dt-note {
+  font-size: 18px;
+}
 .hero-first {
   display: grid;
-  place-items: center;
+  place-items: center end;
 }
 .hero-first img {
-  width: auto;
-  height: 100%;
-  min-height: 0;
-  object-fit: contain;
+  width: var(--wide);
+  height: auto;
+  border-radius: 4px;
 }
 .hero-stage[data-placing] .dt-glass {
   cursor:
@@ -512,8 +519,18 @@
     display: none;
   }
   .hero-scene {
+    --wide: min(160cqh, 100cqw);
     grid-row: 3;
     height: calc((100vw - 96px) * 0.625 + 28px);
+  }
+  .hero-first {
+    place-items: center;
+  }
+  .hero-step[data-way="back"] {
+    inset-inline-start: max(-14px, calc((100cqw - var(--wide)) / 2 - 28px));
+  }
+  .hero-step[data-way="next"] {
+    inset-inline-end: max(-14px, calc((100cqw - var(--wide)) / 2 - 28px));
   }
   .hero-go {
     grid-row: 4;
@@ -568,26 +585,30 @@
   .hero-line ol {
     margin-inline-end: calc(-100% / var(--all) + 34px);
   }
-  .hero-scene {
+  .hero-go {
     order: 2;
-    height: 500px;
-    margin-top: 4px;
+    max-width: none;
+    margin: 14px 0 0;
+    margin-inline-end: 24px;
+    font-size: 19px;
+  }
+  /* The picture takes two fifths of the screen, its sign stands below it. */
+  .hero-scene {
+    order: 3;
+    height: calc(40svh + 164px);
+    margin-top: 22px;
   }
   .hero-step {
     display: none;
   }
-  .hero-go {
-    order: 3;
-    justify-content: center;
-    max-width: none;
-    min-height: 58px;
-    margin: 16px 0 0;
-    padding: 14px 20px 10px !important;
-    border-radius: 8px;
-    text-align: center;
+  .hero-first {
+    display: block;
   }
-  .hero-go::after {
-    display: none;
+  .hero-first img {
+    width: 100%;
+    height: 40svh;
+    object-fit: cover;
+    object-position: 51% 50%;
   }
   .route {
     --left: var(--side);

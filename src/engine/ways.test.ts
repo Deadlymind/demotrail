@@ -51,24 +51,39 @@ describe("survey", () => {
   it("finds stops nobody gets to", () => {
     const { reached, findings } = survey(tour(["3"], ["3"], []));
     expect(reached).toEqual([true, false, true]);
-    expect(findings).toEqual([{ kind: "lost", at: 1 }]);
+    expect(findings).toEqual([{ kind: "lost", at: 1, from: 0, more: 0 }]);
   });
-  it("finds circles without a way out", () => {
+  it("names only the first stop of a branch that nobody gets to", () => {
+    // 2 leads to 3 and 4, and nothing leads to 2.
+    expect(survey(tour(["5"], ["3", "4"], ["5"], ["5"], [])).findings).toEqual([{ kind: "lost", at: 1, from: 0, more: 2 }]);
+    // Two branches, and one that runs in a circle where no stop comes first.
+    const { findings } = survey(tour(["6"], ["6"], ["6"], ["5"], ["4", "6"], []));
+    expect(findings.map(({ kind, at }) => `${kind} ${at}`)).toEqual(["lost 1", "lost 2", "lost 3"]);
+  });
+  it("finds a circle without a way out, and names it once", () => {
     const { findings, routes } = survey(tour(["2"], ["3"], ["2"]));
     expect(routes).toBe(0);
-    expect(findings.map((finding) => finding.kind)).toEqual(["circle", "circle", "circle"]);
+    expect(findings).toEqual([{ kind: "circle", at: 2 }]);
   });
-  it("finds a marker to its own stop, and a stop without markers", () => {
-    expect(survey(tour(["1", "2"], [], [])).findings).toEqual([
-      { kind: "bare", at: 1 },
+  it("finds a marker to its own stop, and says once how many stops have none", () => {
+    expect(survey(tour(["1", "2"], [], [], [])).findings).toEqual([
       { kind: "self", at: 0, pin: 0 },
+      { kind: "bare", at: 1, count: 2 },
     ]);
+    // A tour that has just begun: its only marker leads on as soon as there is another stop.
+    expect(survey(tour([""])).findings).toEqual([]);
+  });
+  it("knows that Next goes on where the only marker is a link", () => {
+    const { reached, findings, routes } = survey(tour(["https://example.com"], [""], []));
+    expect(reached).toEqual([true, true, true]);
+    expect([findings, routes]).toEqual([[], 1]);
+    expect(chart(tour(["https://example.com"], [""], [])).tracks).toHaveLength(2);
   });
   it("calls a stop without markers a dead end for those who follow markers only", () => {
     const { findings } = survey(tour([""], [], []), true);
-    expect(findings.filter((finding) => finding.kind !== "circle")).toEqual([
+    expect(findings).toEqual([
+      { kind: "lost", at: 2, from: 1, more: 0 },
       { kind: "stuck", at: 1 },
-      { kind: "lost", at: 2 },
     ]);
   });
   it("gives up counting in a tour with endless ways", () => {

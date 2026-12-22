@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { onPicture } from "@/engine/trail";
 import { toShow } from "@/engine/pictures";
@@ -42,7 +42,7 @@ export function Hero({ own, onOwn }: { own: Own | null; onOwn: (own: Own | null)
     }
     const start = run.current?.player.state().at ?? 0;
     run.current?.player.destroy();
-    run.current = { lang: show.lang, player: player(root.current, now, playerWords(), { controls: false, line: false, start, onChange: setState }) };
+    run.current = { lang: show.lang, player: player(root.current, now, playerWords(), { controls: false, line: false, side: 0, start, onChange: setState }) };
   }, [show, own]);
   useEffect(
     () => () => {
@@ -156,7 +156,7 @@ export function Hero({ own, onOwn }: { own: Own | null; onOwn: (own: Own | null)
           <ChevronLeft size={30} strokeWidth={3.4} aria-hidden="true" />
         </button>
         <button type="button" className="hero-step" data-way="next" aria-label={at === last ? t("Start again") : t("Next")} onClick={() => run.current?.player.next()}>
-          <ChevronRight size={30} strokeWidth={3.4} aria-hidden="true" />
+          {at === last ? <RotateCcw size={27} strokeWidth={3.2} aria-hidden="true" /> : <ChevronRight size={30} strokeWidth={3.4} aria-hidden="true" />}
         </button>
       </div>
     </section>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, camera, depart, ease, ink, isLong, makeStage, moment, outline, pace, passage, place, signRoom, travel } from "./stage";
+import { arrange, camera, depart, distance, ease, ink, isLong, makeStage, moment, outline, pace, passage, signRoom, travel } from "./stage";
 
 const stop = { w: 1200, h: 750, spots: [{ x: 90, y: 50 }] };
 const scene = { width: 1000, height: 600, stop, look: "signpost", frame: "Browser", zoom: 1.4, signW: 300, signH: 160 };
@@ -19,42 +19,75 @@ describe("camera", () => {
 });
 
 describe("the sign", () => {
-  it("stands beside its marker, points at it and stays in the room", () => {
+  /** The sign as a text of about this length would make it: as wide as it may be, and higher when it is slim. */
+  const written = (plan: Parameters<typeof arrange>[0]) => {
+    const signW = Math.min(signRoom(plan), 320);
+    const layout = arrange({ ...plan, signW, signH: 150 + (320 - signW) * 0.6 });
+    const { stand } = layout;
+    if (!stand) throw new Error("no sign");
+    return { ...layout, stand, box: { left: stand.left, top: stand.top, right: stand.left + signW, bottom: stand.top + layout.signH } };
+  };
+  const everywhere = [640, 760, 1024, 1280, 1440, 1920].flatMap((width) => [420, 560, 760, 900].flatMap((height) => [stop, { w: 1600, h: 900 }, { w: 390, h: 844 }, { w: 900, h: 4200 }].flatMap((shape) => ["signpost", "bubble", "callout"].flatMap((look) => [5, 30, 50, 95].flatMap((x) => [4, 50, 96].flatMap((y) => [false, true].map((right) => ({ ...scene, width, height, look, right, stop: { ...shape, spots: [{ x, y }] } }))))))));
+  it("never covers its marker or the light around it, and never leaves the room", () => {
+    for (const plan of everywhere) {
+      const { box, points, light, fields } = written(plan);
+      const place = `${plan.width} × ${plan.height}, ${plan.stop.w} × ${plan.stop.h}, ${plan.look}, ${JSON.stringify(plan.stop.spots)}`;
+      expect(box.left >= 0 && box.top >= 0 && box.right <= plan.width + 0.1 && box.bottom <= plan.height + 0.1, place).toBe(true);
+      // Beside the picture there is no light it could cover.
+      expect(distance(points[0], box), place).toBeGreaterThanOrEqual(fields ? 24 : light - 0.5);
+    }
+  });
+  it("stands beside the picture as soon as there is room, and covers nothing of it", () => {
+    for (const plan of everywhere) {
+      const { box, left, right, fields, light } = written(plan);
+      if (fields) expect(box.right <= left || box.left >= right).toBe(true);
+      expect(light).toBeLessThanOrEqual(76);
+    }
+    expect([700, 1100, 1900].map((width) => arrange({ ...scene, width, height: 560 }).fields)).toEqual([0, 1, 2]);
+    // A tour without a word keeps no room free.
+    expect(arrange({ ...scene, width: 1100, height: 560, words: false }).fields).toBe(0);
+  });
+  it("has a line to its marker, and points at it", () => {
     for (const x of [5, 50, 95]) {
-      const layout = arrange({ ...scene, stop: { ...stop, spots: [{ x, y: 60 }] } });
-      const { stand, points } = layout;
-      if (!stand) throw new Error("no sign");
-      expect(["left", "right"]).toContain(stand.side);
-      expect(stand.left).toBeGreaterThanOrEqual(0);
-      expect(stand.left + scene.signW).toBeLessThanOrEqual(scene.width);
-      expect(stand.left > points[0].x || stand.left + scene.signW < points[0].x).toBe(true);
+      const { stand, points } = written({ ...scene, width: 1100, height: 560, stop: { ...stop, spots: [{ x, y: 60 }] } });
+      expect(stand.side).toBe("left");
       expect(stand.top + stand.tip).toBeCloseTo(points[0].y, 0);
+      expect(stand.line?.y).toBeCloseTo(points[0].y, 0);
+      expect(stand.line?.x).toBeLessThan(points[0].x);
+    }
+  });
+  it("keeps its place from stop to stop where there is one field for it", () => {
+    const lefts = [5, 50, 95].map((x) => written({ ...scene, width: 1100, height: 560, stop: { ...stop, spots: [{ x, y: 60 }] } }).stand.left);
+    expect(new Set([...lefts, written({ ...scene, width: 1100, height: 560, stop: { ...stop, spots: [] } }).stand.left]).size).toBe(1);
+  });
+  it("is mirrored where people read from right to left", () => {
+    for (const plan of everywhere.filter(({ right }) => right)) {
+      const [there, here] = [written(plan), written({ ...plan, right: false, stop: { ...plan.stop, spots: plan.stop.spots.map(({ x, y }) => ({ x: 100 - x, y })) } })];
+      if (there.fields === 1) expect(there.box.left).toBeCloseTo(plan.width - here.box.right, 0);
     }
   });
   it("covers none of several markers", () => {
-    const markers = [
-      { x: 200, y: 200 },
-      { x: 500, y: 320 },
-      { x: 800, y: 200 },
-    ];
-    const { left, top } = place({ left: 0, top: 0, right: 1000, bottom: 600 }, { left: 100, top: 50, right: 900, bottom: 550 }, markers, 260, 120, 40);
-    for (const { x, y } of markers) expect(x > left && x < left + 260 && y > top && y < top + 120).toBe(false);
+    for (const width of [700, 1000, 1400]) {
+      const { box, points } = written({ ...scene, width, stop: { ...stop, spots: [{ x: 15, y: 30 }, { x: 50, y: 55 }, { x: 85, y: 30 }] } });
+      for (const point of points) expect(distance(point, box)).toBeGreaterThan(24);
+    }
   });
   it("stands right beside a slim picture on a wide screen", () => {
-    const { stand, left, right } = arrange({ ...scene, width: 1800, frame: "Phone", stop: { w: 390, h: 844, spots: [] } });
-    if (!stand) throw new Error("no sign");
-    const gap = Math.min(Math.abs(left - stand.left - scene.signW), Math.abs(stand.left - right));
-    expect(gap).toBeLessThan(40);
+    const { box, left, right } = written({ ...scene, width: 1800, frame: "Phone", stop: { w: 390, h: 844, spots: [{ x: 50, y: 50 }] } });
+    expect(Math.min(Math.abs(left - box.right), Math.abs(box.left - right))).toBeLessThan(50);
   });
-  it("is a caption at the lower edge when there is no marker and no room beside the picture", () => {
-    const { stand, top, bottom } = arrange({ ...scene, stop: { ...stop, spots: [] } });
-    if (!stand) throw new Error("no sign");
-    expect(stand.side).toBe("none");
-    expect(stand.top).toBeGreaterThan(top + (bottom - top) / 2);
+  it("without a marker is a caption in the lower corner, never in the middle", () => {
+    for (const right of [false, true]) {
+      const { stand, box, left, right: end, bottom, w } = written({ ...scene, width: 900, height: 760, right, stop: { ...stop, spots: [] } });
+      expect(stand).toMatchObject({ side: "none", line: null });
+      expect(right ? end - box.right : box.left - left).toBeCloseTo(24, 0);
+      expect(bottom - box.bottom).toBeCloseTo(24, 0);
+      expect(box.right - box.left).toBeLessThanOrEqual(w * 0.4 + 1);
+    }
   });
   it("goes below the picture on a phone", () => {
     const layout = arrange({ ...scene, width: 390, height: 600, signW: 390 });
-    expect(signRoom(390, "signpost")).toBe(390);
+    expect(signRoom({ ...scene, width: 390, height: 600 })).toBe(390);
     expect(layout.narrow && layout.cropped).toBe(true);
     expect(layout.stand?.top).toBeGreaterThan(layout.bottom);
     const whole = arrange({ ...scene, width: 390, height: 600, signW: 390, whole: true });

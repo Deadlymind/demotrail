@@ -1,14 +1,34 @@
 "use client";
-import { FolderOpen, Plus, Trash2 } from "lucide-react";
+import { Download, FolderOpen, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { locale, plural, t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { clinicTrail } from "@/samples/clinic";
 import { thirstyTrail } from "@/samples/thirsty";
 import { chooseFiles } from "@/ui/choose";
 import { Dialog } from "@/ui/Dialog";
+import { when } from "@/ui/when";
 import { useLocale } from "@/use-locale";
+import { saveProject } from "./ExportDialog";
 import { type Kept, shelf } from "./store";
 import type { SampleName, Tour } from "./useTour";
+
+/** Before a tour that is not kept makes room for another one. */
+export function LeaveDialog({ tour, answer }: { tour: Tour; answer: (goes: boolean) => void }) {
+  return (
+    <Dialog title={t("This tour is not saved")} className="small" onClose={() => answer(false)}>
+      <p>{t("When another tour takes its place, “{title}” is gone. Save the project as a file if you still need it.", { title: tour.trail.title || t("My tour") })}</p>
+      <div className="row">
+        <button type="button" className="button main" onClick={() => saveProject(tour)}>
+          <Download size={20} aria-hidden="true" />
+          {t("Save project")}
+        </button>
+        <button type="button" className="button" onClick={() => answer(true)}>
+          {t("Go on without it")}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
 
 /** All tours on this device, the samples, and the way in for a project file. */
 export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void }) {
@@ -34,7 +54,6 @@ export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void
     onClose();
     void work;
   };
-  const when = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const stops = (count: number) => plural(count, "{count} stop", "{count} stops");
   return (
     <Dialog title={t("Tours")} className="tours" onClose={onClose}>
@@ -59,7 +78,7 @@ export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void
                 <span>
                   <b data-user-content="">{title || t("My tour")}</b>
                   <small>{stops(count)}</small>
-                  <small>{when.format(at)}</small>
+                  <small>{when(at, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small>
                 </span>
               </button>
               <button
@@ -82,7 +101,7 @@ export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void
           ))}
         </ul>
       ) : (
-        <p className="hint">{t("When you start or open another tour, the one you are working on moves here.")}</p>
+        <p className="hint">{tour.keeping ? t("When you start or open another tour, the one you are working on moves here.") : t("No tour is kept, because you switched that off beside the title.")}</p>
       )}
       <h3>{t("Samples to take apart")}</h3>
       <ul className="shelf">

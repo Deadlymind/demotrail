@@ -1,58 +1,109 @@
 "use client";
-import { Check, CircleDashed, Download, FolderOpen, ImagePlus, Map as MapIcon, MapPin, Play, Redo2, SquareDashed, Undo2 } from "lucide-react";
+import { Check, CircleDashed, Download, Eye, FolderOpen, ImagePlus, Map as MapIcon, MapPin, Play, Redo2, SquareDashed, TriangleAlert, Undo2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { type CoverKind, limits } from "@/engine/trail";
-import { survey } from "@/engine/ways";
-import { locale, plural, t } from "@/i18n";
-import { type Command, fileName, isWriting, printed, save, toast, useCommands, useIntake } from "@/kit";
+import { isFault, survey } from "@/engine/ways";
+import { plural, t } from "@/i18n";
+import { accepts, type Command, fileName, isWriting, printed, save, toast, useCommands, useIntake } from "@/kit";
 import { chooseFiles, pictureTypes } from "@/ui/choose";
 import { Toggle } from "@/ui/fields";
 import { Popover } from "@/ui/Popover";
-import { explain } from "@/ui/problems";
+import { explain, wrongKind } from "@/ui/problems";
+import { useNarrow } from "@/ui/useNarrow";
+import { when } from "@/ui/when";
 import { useLocale } from "@/use-locale";
 import { CoverStage } from "./CoverStage";
 import { EditStage } from "./EditStage";
 import { ExportDialog, type Format, saveProject } from "./ExportDialog";
 import { LookPanel } from "./LookPanel";
-import { MapView } from "./MapView";
+import { MapReport, MapView } from "./MapView";
 import { finished, pageFile, tourName } from "./out";
 import { PlayDialog } from "./PlayDialog";
+import { SignPlate } from "./SignPlate";
 import { StopPanel } from "./StopPanel";
 import { Strip } from "./Strip";
-import { ToursDialog } from "./ToursDialog";
+import { cards } from "./store";
+import { LeaveDialog, ToursDialog } from "./ToursDialog";
 import { type Mode, type Tour, useTour } from "./useTour";
 import "./workspace.css";
 
 type Open = "play" | "tours" | Format | null;
+const fileTypes = `${pictureTypes},.json,.demotrail`;
+
+const marks = { sample: Eye, lost: TriangleAlert, saving: CircleDashed, saved: Check };
 
 /** Says whether the work is safe, and lets people decide that it should not be kept. */
 function Safe({ tour }: { tour: Tour }) {
   const { draft, keeping, untouched } = tour;
-  const isSafe = keeping && !draft.refused;
-  const time = draft.savedAt ? new Intl.DateTimeFormat(locale(), { timeStyle: "short" }).format(draft.savedAt) : "";
-  const state = !isSafe ? t("Not saved") : untouched ? t("Sample") : draft.savedAt ? t("Saved") : t("Saving");
+  /** How many tours would be deleted, while the question is asked. */
+  const [asking, setAsking] = useState(0);
+  const state = untouched ? "sample" : !keeping || draft.refused ? "lost" : draft.pending || !draft.savedAt ? "saving" : "saved";
+  const words = { sample: t("Sample"), lost: t("Not saved"), saving: t("Saving"), saved: t("Saved") };
+  const Mark = marks[state];
+  const news = untouched
+    ? keeping
+      ? t("This is a sample. As soon as you change it, it is saved on this device.")
+      : t("This is a sample. What you change is not kept, because you switched that off.")
+    : !keeping
+      ? t("Nothing is kept. When you close this tab, the tour is gone.")
+      : draft.savedAt
+        ? t("Every change is saved on this device, at {time} the last time. Nothing is uploaded.", { time: when(draft.savedAt, { timeStyle: "short" }) })
+        : t("Every change is saved on this device. Nothing is uploaded.");
+  const turn = (on: boolean) => {
+    const count = on ? 0 : cards().length;
+    setAsking(count);
+    if (!count) void tour.keepTours(on);
+  };
   return (
-    <Popover
-      className="button bare safe"
-      button={
-        <>
-          {isSafe && draft.savedAt && !untouched ? <Check size={18} aria-hidden="true" /> : <CircleDashed size={18} aria-hidden="true" />}
-          <span aria-live="polite">{state}</span>
-        </>
-      }
-    >
-      {draft.refused ? (
-        <p>{t("This browser does not let the page keep anything. Save the project as a file before you leave.")}</p>
-      ) : (
-        <>
-          <p>{untouched ? t("This is a sample. As soon as you change it, it is saved on this device.") : keeping ? t("Every change is saved on this device, at {time} the last time. Nothing is uploaded.", { time: time || "…" }) : t("Nothing is kept. When you close this tab, the tour is gone.")}</p>
-          <Toggle label={t("Keep my tours on this device")} note={keeping ? t("Switching this off also deletes the tours that are kept already.") : undefined} checked={keeping} onChange={(on) => void tour.keepTours(on)} />
-        </>
-      )}
-      <button type="button" className="button" onClick={() => saveProject(tour)}>
-        {t("Save project")}
-      </button>
-    </Popover>
+    <>
+      <Popover
+        className="button bare safe"
+        onClose={() => setAsking(0)}
+        button={
+          <>
+            <Mark size={18} aria-hidden="true" />
+            <span>{words[state]}</span>
+          </>
+        }
+      >
+        <div data-state={state}>
+          {draft.refused ? (
+            <p>{t("This browser does not let the page keep anything. Save the project as a file before you leave.")}</p>
+          ) : (
+            <>
+              <p>{news}</p>
+              <Toggle label={t("Keep my tours on this device")} checked={keeping && !asking} onChange={turn} />
+              {asking ? (
+                <div className="ask" role="alert">
+                  <p>{plural(asking, "This deletes the {count} tour that is kept on this device, for good. The tour on the screen stays until you close the tab.", "This deletes the {count} tours that are kept on this device, for good. The tour on the screen stays until you close the tab.")}</p>
+                  <button
+                    type="button"
+                    className="button danger"
+                    onClick={() => {
+                      setAsking(0);
+                      void tour.keepTours(false);
+                    }}
+                  >
+                    {t("Delete and stop keeping")}
+                  </button>
+                  <button type="button" className="button" onClick={() => setAsking(0)}>
+                    {t("Go on keeping")}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+          {asking ? null : (
+            <button type="button" className="button" onClick={() => saveProject(tour)}>
+              {t("Save project")}
+            </button>
+          )}
+        </div>
+      </Popover>
+      <span className="unseen" role="status">
+        {state === "lost" ? t("Not saved") : ""}
+      </span>
+    </>
   );
 }
 
@@ -82,10 +133,13 @@ export function Editor() {
   const [panel, setPanel] = useState<"stop" | "look">("stop");
   const [open, setOpen] = useState<Open>(null);
   const [kind, setKind] = useState<CoverKind>("solid");
+  /** Where the marker of the sign is, from the left edge of the window. */
+  const [tip, setTip] = useState<number | null>(null);
   const waiting = useRef<File[]>([]);
+  const narrow = useNarrow();
   const found = useMemo(() => survey(trail.screens), [trail.screens]);
-  const problems = found.findings.filter((finding) => finding.kind !== "bare").length;
-  const isEmpty = !trail.screens.length;
+  const problems = found.findings.filter(isFault).length;
+  const isEmpty = tour.open && !trail.screens.length;
 
   const take = (files: File[]) => {
     const project = files.find((file) => /\.(json|demotrail)$/i.test(file.name));
@@ -93,7 +147,7 @@ export function Editor() {
     else void tour.addPictures(files);
   };
   const { pick, field } = useIntake({
-    accept: `${pictureTypes},.json,.demotrail`,
+    accept: fileTypes,
     multiple: true,
     dropText: t("Drop your screenshots, or a project file"),
     onFiles: (files) => {
@@ -106,10 +160,21 @@ export function Editor() {
     if (tour.open && !busy && waiting.current.length) take(waiting.current.splice(0));
   });
 
+  // The files that fit come in, and nobody should wonder where the others are.
+  useEffect(() => {
+    const look = (event: DragEvent) => {
+      const files = [...(event.dataTransfer?.files ?? [])];
+      const wrong = files.filter((file) => !accepts(fileTypes, file));
+      if (wrong.length < files.length) wrongKind(wrong.map((file) => file.name));
+    };
+    window.addEventListener("drop", look);
+    return () => window.removeEventListener("drop", look);
+  }, []);
+
   /** From the words on a sign to the field where they are written. */
   const write = (name: "title" | "note" | "label") => {
     setPanel("stop");
-    const id = { title: "stop-title", note: "stop-note", label: "marker-label" }[name];
+    const id = { title: narrow ? "sign-title" : "stop-title", note: narrow ? "sign-note" : "stop-note", label: "marker-label" }[name];
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.focus()));
   };
   const turnTo = (next: Mode) => {
@@ -132,6 +197,8 @@ export function Editor() {
   };
 
   const ready = tour.open && !isEmpty;
+  /** On a phone the words of a stop stand on its sign, right under the picture. */
+  const onSign = narrow && mode === "markers";
   const work = t("Work");
   const stops = t("Stops");
   const files = t("Files");
@@ -165,7 +232,20 @@ export function Editor() {
     { id: "map", label: t("Map"), icon: <MapIcon size={19} aria-hidden="true" /> },
   ];
   const near = panel === "look";
-  const hint = mode === "map" ? "" : mode === "cover" ? t("Drag over what should not be seen.") : near ? t("This is how close visitors get.") : pin >= 0 ? t("Drag the marker, or move it with the arrow keys.") : t("Click in the picture to put up a marker.");
+  const hint =
+    mode === "map"
+      ? ""
+      : mode === "cover"
+        ? t("Drag over what should not be seen.")
+        : near
+          ? t("This is how close visitors get.")
+          : narrow
+            ? screen?.spots.length
+              ? ""
+              : t("Tap the picture to put up a marker.")
+            : pin >= 0
+              ? t("Drag the marker, or move it with the arrow keys.")
+              : t("Click in the picture to put up a marker.");
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: only takes the focus away from fields, so that the keys work on the tour again
@@ -178,7 +258,7 @@ export function Editor() {
             <FolderOpen size={22} aria-hidden="true" />
           </button>
           <input className="field tour-name" aria-label={t("Tour title")} data-user-content="" value={trail.title} maxLength={limits.title} placeholder={t("My tour")} disabled={!tour.open} onChange={(event) => tour.look({ title: event.currentTarget.value }, "name")} />
-          {isEmpty ? null : <Safe tour={tour} />}
+          {ready ? <Safe tour={tour} /> : null}
         </div>
         <fieldset className="choice modes" disabled={!ready}>
           <legend className="unseen">{t("What the picture shows")}</legend>
@@ -219,7 +299,7 @@ export function Editor() {
       </div>
 
       <section className="stage" aria-label={t("Picture")}>
-        {!tour.open ? null : isEmpty ? <Beginning onPick={pick} onSample={() => void tour.start("signs")} /> : mode === "map" ? <MapView tour={tour} found={found} onOpen={() => turnTo("markers")} /> : mode === "cover" ? <CoverStage tour={tour} kind={kind} /> : <EditStage tour={tour} near={near} onWords={write} />}
+        {!tour.open ? null : isEmpty ? <Beginning onPick={pick} onSample={() => void tour.start("signs")} /> : mode === "map" ? <MapView tour={tour} found={found} onOpen={() => turnTo("markers")} /> : mode === "cover" ? <CoverStage tour={tour} kind={kind} /> : <EditStage tour={tour} near={near} onWords={write} onTip={onSign ? setTip : undefined} />}
         {ready && hint ? <p className="stage-hint">{hint}</p> : null}
         {busy ? (
           <p className="stage-busy" role="status">
@@ -228,8 +308,20 @@ export function Editor() {
         ) : null}
       </section>
 
-      {isEmpty && tour.open ? null : (
+      {ready && onSign && !near ? (
+        <SignPlate
+          tour={tour}
+          tip={tip}
+          onMarker={(index) => {
+            tour.select(at, { pin: index });
+            write("label");
+          }}
+        />
+      ) : null}
+
+      {isEmpty ? null : (
         <section className="panel" aria-label={panel === "look" ? t("Look of the tour") : t("This stop")}>
+          {ready && mode === "map" ? <MapReport tour={tour} found={found} onOpen={() => turnTo("markers")} /> : null}
           <fieldset className="tabs" disabled={!ready}>
             <legend className="unseen">{t("What to change")}</legend>
             <label>
@@ -241,14 +333,15 @@ export function Editor() {
               <span>{t("Look")}</span>
             </label>
           </fieldset>
-          {ready ? panel === "stop" ? <StopPanel tour={tour} kind={kind} onKind={setKind} /> : <LookPanel tour={tour} /> : null}
+          {ready ? panel === "stop" ? <StopPanel tour={tour} kind={kind} onKind={setKind} words={!onSign} /> : <LookPanel tour={tour} /> : null}
         </section>
       )}
 
-      {isEmpty && tour.open ? null : <Strip tour={tour} found={found} onAdd={pick} />}
+      {isEmpty ? null : <Strip tour={tour} found={found} onAdd={pick} />}
 
       {open === "play" ? <PlayDialog trail={trail} onClose={() => setOpen(null)} /> : null}
       {open === "tours" ? <ToursDialog tour={tour} onClose={() => setOpen(null)} /> : null}
+      {tour.leaving ? <LeaveDialog tour={tour} answer={tour.leaving} /> : null}
       {open && open !== "play" && open !== "tours" ? (
         <ExportDialog
           tour={tour}

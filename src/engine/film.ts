@@ -1,6 +1,6 @@
 import { loadImage } from "./pictures";
 import type { PlayerWords, Show, Stop } from "./player";
-import { arrange, between, depart, ink, isAlike, isLong, type Layout, moment, outline, pace, passage, signRoom, travel, type View } from "./stage";
+import { arrange, between, depart, ink, isAlike, isLong, type Layout, moment, outline, pace, passage, shadeOf, signRoom, travel, type View } from "./stage";
 import { clamp } from "./trail";
 import { ahead, caption } from "./ways";
 
@@ -92,9 +92,12 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
   const type = show.look === "subtitles" ? { title: 19, note: 19, weight: 800, gap: 2 } : show.look === "bubble" ? { title: 20, note: 16, weight: 800, gap: 8 } : { title: 23, note: 16, weight: 900, gap: 8 };
 
   let clock = 0;
+  const isNarrow = width < 640 * unit;
+  const speaks = way.some((at, index) => show.stops[at].title || show.stops[at].note || captions[index].some(Boolean));
   const scenes = way.map((at, index): Scene => {
     const stop = show.stops[at];
-    const room = signRoom(width, show.look, unit);
+    const plan = { width: isNarrow ? width - 24 * unit : width, height: stageH, stop, look: show.look, frame: show.frame, zoom: stop.zoom ?? show.zoom, signW: 0, signH: 0, right: show.right, words: speaks, unit };
+    const room = isNarrow ? width : signRoom(plan);
     const most = room - 2 * pad.x;
     const title = words(stop.title, most, type.weight, type.title * unit, 1.12);
     const note = words(stop.note, most, 400, type.note * unit, 1.4);
@@ -108,16 +111,16 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
     const isEmpty = !title.rows.length && !note.rows.length && !directions.length;
     const signH = isEmpty ? 0 : pad.top + tall(title) + (title.rows.length && note.rows.length ? type.gap * unit : 0) + tall(note) + (listH ? listH + 4 * unit : 0) + pad.bottom;
     const widest = Math.max(0, ...title.rows.map((row) => row.width), ...note.rows.map((row) => row.width), ...directions.flatMap((row) => row.words.rows.map((one) => one.width + 45 * unit)));
-    const signW = isEmpty ? 0 : room === width ? width - 24 * unit : Math.max(150 * unit, Math.min(room, widest + 2 * pad.x));
+    const signW = isEmpty ? 0 : isNarrow ? width - 24 * unit : Math.max(150 * unit, Math.min(room, widest + 2 * pad.x));
     // Nobody can scroll in a film: a sign that is too high for the picture is drawn smaller.
-    const fit = Math.min(1, (room === width ? stageH * 0.5 : stageH - 16 * unit) / Math.max(1, signH));
-    const layout = arrange({ width: room === width ? width - 24 * unit : width, height: stageH, stop, look: show.look, frame: show.frame, zoom: stop.zoom ?? show.zoom, signW: signW * fit, signH: signH * fit, unit });
-    if (room === width && layout.stand) {
+    const fit = Math.min(1, (isNarrow ? stageH * 0.5 : stageH - 16 * unit) / Math.max(1, signH));
+    const layout = arrange({ ...plan, signW: signW * fit, signH: signH * fit });
+    if (isNarrow && layout.stand) {
       const spare = (signW - signW * fit) / 2;
       layout.stand.left += spare;
       layout.stand.tip = clamp(layout.stand.tip - spare, 24 * unit, signW * fit - 24 * unit);
     }
-    if (room === width) {
+    if (isNarrow) {
       // A tall film has the edge of a phone: everything keeps a little distance from it.
       const shift = 12 * unit;
       layout.left += shift;
@@ -201,23 +204,26 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
   }
 
   function drawSign(pen: CanvasRenderingContext2D, scene: Scene, open: number, target: { x: number; y: number } | undefined) {
-    const { stand, signW, signH, narrow } = scene.layout;
+    const { stand, signW, signH } = scene.layout;
     if (!stand || open <= 0) return;
     const { side, tip } = stand;
     const away = (1 - open) * 10 * unit;
     const x = stand.left + (side === "right" ? away : side === "left" ? -away : 0);
     const y = stand.top + (side === "bottom" || side === "none" ? away : side === "top" ? -away : 0);
     pen.save();
-    pen.globalAlpha = open;
-    if (isCallout && side !== "none" && !narrow && target) {
-      pen.strokeStyle = show.accent;
-      pen.lineWidth = 4 * unit;
-      pen.beginPath();
-      pen.moveTo(target.x, target.y);
-      if (side === "right" || side === "left") pen.lineTo(side === "right" ? x : x + signW, y + tip);
-      else pen.lineTo(x + tip, side === "bottom" ? y : y + signH);
-      pen.stroke();
+    if (stand.line && target) {
+      // The line runs from the marker to its sign.
+      pen.lineCap = "round";
+      for (const [colour, thick] of [[isCallout ? "#0a1b3d" : letters, isCallout ? 7 : 8], [isCallout ? show.accent : plate, 4]] as const) {
+        pen.strokeStyle = colour;
+        pen.lineWidth = thick * unit;
+        pen.beginPath();
+        pen.moveTo(target.x, target.y);
+        pen.lineTo(target.x + (stand.line.x - target.x) * open, target.y + (stand.line.y - target.y) * open);
+        pen.stroke();
+      }
     }
+    pen.globalAlpha = open;
     pen.translate(x, y);
     pen.scale(scene.fit, scene.fit);
     const [wide, high] = [signW / scene.fit, signH / scene.fit];
@@ -343,17 +349,19 @@ export async function makeFilm(show: Show, { width, height, font, says }: FilmOp
     picture(image, last ? part.swap : 1, left + view.x, top + view.y, stop, view.scale);
     const live = stop.spots.map((spot) => ({ x: left + view.x + (spot.x / 100) * stop.w * view.scale, y: top + view.y + (spot.y / 100) * stop.h * view.scale }));
     if (live.length) {
-      const radius = Math.min(76 * unit, w * 0.16);
-      pen.globalAlpha = show.dim * part.dim;
-      pen.fillStyle = "#0a1430";
-      pen.beginPath();
-      pen.rect(left, top, w, h);
+      pen.save();
+      // Everything but the light around each marker. One after the other, because two lights may overlap.
       for (const { x, y } of live) {
-        pen.moveTo(x + radius, y);
-        pen.arc(x, y, radius, 0, Math.PI * 2);
+        pen.beginPath();
+        pen.rect(left, top, w, h);
+        pen.moveTo(x + layout.light, y);
+        pen.arc(x, y, layout.light, 0, Math.PI * 2);
+        pen.clip("evenodd");
       }
-      pen.fill("evenodd");
-      pen.globalAlpha = 1;
+      pen.globalAlpha = shadeOf(show.look, show.dim) * part.dim;
+      pen.fillStyle = "#0a1430";
+      pen.fillRect(left, top, w, h);
+      pen.restore();
     }
     pen.restore();
 

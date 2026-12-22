@@ -29,13 +29,15 @@ type Props = {
   /** Draws a new line from one stop to another. */
   onConnect?: (from: number, to: number) => void;
   note?: (at: number) => ReactNode;
+  /** Discs with a number instead of pictures with a name. */
+  onlyNumbers?: boolean;
   className?: string;
 };
 
 export const lineKey = (track: Pick<Track, "from" | "to">): string => `${track.from}>${track.to}`;
 
 /** The whole tour as a map: every stop a plate, every marker a line. */
-export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLine, lineLabel, selected, selectedLine, onStop, onConnect, note, className = "" }: Props) {
+export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLine, lineLabel, selected, selectedLine, onStop, onConnect, note, onlyNumbers = false, className = "" }: Props) {
   const lang = useLocale();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the language decides on which side the map begins
   const plan = useMemo(() => planMap(chart(stops), sizes, rtl()), [stops, sizes, lang]);
@@ -51,6 +53,11 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
     if (stop.x - plateW / 2 < box.scrollLeft + 20 || stop.x + plateW / 2 > box.scrollLeft + box.clientWidth - 20) box.scrollTo({ left: stop.x - box.clientWidth / 2, behavior: "smooth" });
     if (stop.y - plateH / 2 < box.scrollTop + 10 || stop.y + plateH > box.scrollTop + box.clientHeight - 10) box.scrollTo({ top: stop.y - box.clientHeight / 2, behavior: "smooth" });
   }, [selected, plan, plateW, plateH]);
+
+  /** Closed lines lie at the bottom, so that they leave no trace on one that is open. */
+  const stateOf = (track: Track) => (closed?.has(lineKey(track)) ? "closed" : lost?.[track.from] ? "lost" : selectedLine === lineKey(track) ? "chosen" : track.back ? "back" : "open");
+  const layer = { closed: 0, lost: 0, back: 1, open: 1, chosen: 2 };
+  const lines = plan.lines.map((line) => ({ ...line, state: stateOf(line.track) })).sort((one, other) => layer[one.state] - layer[other.state]);
 
   const place = (event: { clientX: number; clientY: number }) => {
     const box = field.current?.getBoundingClientRect();
@@ -75,23 +82,24 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a map without buttons still has to scroll from the keyboard
-    <section className={`map ${className}`} aria-label={label} tabIndex={onStop || onLine ? undefined : 0}>
+    <section className={`map ${className}`} aria-label={label} tabIndex={onStop || onLine ? undefined : 0} data-numbers={onlyNumbers || undefined}>
       <div ref={field} className="map-field" style={{ width: plan.width, height: plan.height } as CSSProperties}>
         <svg className="map-lines" width={plan.width} height={plan.height} aria-hidden="true">
-          {plan.lines.map(({ track, path, arrow }) => {
+          {lines.map(({ track, path, arrow, state }) => {
             const key = lineKey(track);
-            const state = closed?.has(key) ? "closed" : lost?.[track.from] ? "lost" : selectedLine === key ? "chosen" : track.back ? "back" : "open";
+            const [long, half] = onlyNumbers ? [8, 6] : [13, 9];
+            const tail = arrow.x + (rtl() ? long : -long);
             return (
               <g key={key} data-state={state}>
                 {onLine ? <path className="map-reach" d={path} onClick={() => onLine(track)} /> : null}
                 <path className="map-line" d={path} />
-                <path className="map-arrow" d={`M${arrow.x + (rtl() ? 13 : -13)} ${arrow.y - 9}L${arrow.x} ${arrow.y}L${arrow.x + (rtl() ? 13 : -13)} ${arrow.y + 9}Z`} />
+                <path className="map-arrow" d={`M${tail} ${arrow.y - half}L${arrow.x} ${arrow.y}L${tail} ${arrow.y + half}Z`} />
               </g>
             );
           })}
           {pull ? <path className="map-pull" d={`M${plan.stops[pull.from].x} ${plan.stops[pull.from].y}L${pull.x} ${pull.y}`} /> : null}
         </svg>
-        {onLine
+        {onLine && !onlyNumbers
           ? plan.lines.map(({ track, middle }) => {
               const key = lineKey(track);
               const isClosed = closed?.has(key);
@@ -104,15 +112,23 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
           : null}
         {plan.stops.map(({ at, x, y }) => {
           const stop = stops[at];
-          const inside = (
+          const name = nameOf(stop, at);
+          const inside = onlyNumbers ? (
+            <span className="map-plate" style={{ height: plateH }}>
+              <b aria-hidden="true">{at + 1}</b>
+              <span className="unseen">
+                {`${at + 1}. ${name}`} {note?.(at)}
+              </span>
+            </span>
+          ) : (
             <>
               <span className="map-plate" style={{ height: plateH }}>
                 {/* biome-ignore lint/performance/noImgElement: the visitor's own picture, already on this device */}
                 <img src={stop.src} alt="" draggable={false} loading="lazy" />
                 <b>{at + 1}</b>
               </span>
-              <span className="map-name" data-user-content="">
-                {nameOf(stop, at)}
+              <span className="map-name" data-user-content="" dir="auto">
+                {name}
               </span>
               {note?.(at)}
             </>
@@ -120,6 +136,7 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
           const common = {
             className: "map-stop",
             style: { left: x - plateW / 2, top: y - plateH / 2, width: plateW },
+            title: onlyNumbers ? name : undefined,
             "data-stop": at,
             "data-lost": lost?.[at] || undefined,
             "data-end": ends?.[at] || undefined,

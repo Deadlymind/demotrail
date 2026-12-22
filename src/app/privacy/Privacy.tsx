@@ -4,17 +4,15 @@ import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { useLocale } from "@/use-locale";
-import { count, forgetEverything } from "@/workspace/store";
+import { cards, forgetEverything } from "@/workspace/store";
 
 /** Says what is kept on this device, and removes it. */
 function Clear() {
   const [found, setFound] = useState<number | null>(null);
   const [sure, setSure] = useState(false);
-  const look = async () => setFound(await count());
+  const look = () => setFound(cards().length);
   // biome-ignore lint/correctness/useExhaustiveDependencies: looks once when the page opens
-  useEffect(() => {
-    void look();
-  }, []);
+  useEffect(look, []);
   const clear = async () => {
     if (!sure) {
       setSure(true);
@@ -27,7 +25,7 @@ function Clear() {
     } catch {
       toast.error(t("The browser did not allow it. Clear the site data in its settings instead."));
     }
-    void look();
+    look();
   };
   return (
     <div className="clear">

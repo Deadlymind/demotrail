@@ -9,7 +9,7 @@ export const playerCss = `
 .dt button{border:0;background:none;padding:0}
 .dt :focus-visible{outline:3px solid var(--dt-ink);outline-offset:3px;border-radius:4px}
 .dt-icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.dt[dir=rtl] .dt-icon-back,.dt[dir=rtl] .dt-icon-next{transform:scaleX(-1)}
+.dt[dir=rtl] .dt-icon-back,.dt[dir=rtl] :not([data-again])>.dt-icon-next{transform:scaleX(-1)}
 
 .dt-stage{position:relative;grid-row:2;min-height:0;overflow:hidden}
 .dt-window{position:absolute;overflow:hidden;background:#fff}
@@ -32,7 +32,7 @@ export const playerCss = `
 .dt-disc .dt-icon{width:20px;height:20px;stroke-width:3.2}
 .dt-mark .dt-disc{box-shadow:0 0 0 3px #fff,0 3px 10px #0a1b3d73;transition:transform .15s}
 .dt-mark:hover .dt-disc{transform:scale(1.12)}
-.dt-ring{position:absolute;inset:-8px;width:64px;height:64px;fill:none;stroke:var(--dt-accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:1;transform:rotate(-90deg);opacity:0}
+.dt-ring{position:absolute;inset:-8px;width:64px;max-width:none;height:64px;fill:none;stroke:var(--dt-accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:1;transform:rotate(-90deg);opacity:0}
 .dt-mark .dt-ring{animation:dt-call 1.8s ease-out 1s 3}
 .dt[data-playing] .dt-ring{opacity:1;stroke:#fff;animation:dt-stay var(--dt-stay) linear both}
 .dt[data-playing] .dt-ring circle{stroke-dashoffset:0}
@@ -62,7 +62,10 @@ export const playerCss = `
 .dt[data-look=callout] .dt-plate{fill:#fff;filter:drop-shadow(0 0 0 #0a1b3d) drop-shadow(0 6px 16px #0a1b3d47)}
 .dt[data-look=callout] .dt-sign :focus-visible{outline-color:#0a1b3d}
 .dt[data-look=callout] .dt-direction:hover{background:#dce7fb}
-.dt-leader{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--dt-accent);stroke-width:4;pointer-events:none}
+.dt-leader{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--dt-on-sign);stroke-width:8;stroke-linecap:round;pointer-events:none}
+.dt-leader path+path{stroke:var(--dt-sign);stroke-width:4}
+.dt[data-look=callout] .dt-leader{stroke:#0a1b3d;stroke-width:7}
+.dt[data-look=callout] .dt-leader path+path{stroke:var(--dt-accent)}
 .dt[data-look=subtitles] .dt-sign{padding:12px 24px 13px;text-align:center}
 .dt[data-look=subtitles] .dt-title{font-size:19px;font-weight:800}
 .dt[data-look=subtitles] .dt-note{font-size:19px;margin-top:2px}

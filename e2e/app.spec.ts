@@ -189,18 +189,40 @@ test("the map shows forks and puts right what is broken", async ({ page }) => {
   await page.getByRole("button", { name: /The plant clinic/ }).click();
   await turn(page, /^Map/);
   const map = page.locator(".map-view");
+  const report = page.locator(".map-report");
+  const faults = report.locator("li:not([data-kind=bare])");
   await expect(map.locator(".map-stop")).toHaveCount(9);
-  await expect(map).toContainText("ways lead to an end");
+  await expect(report).toContainText("ways lead to an end");
+  await expect(faults).toHaveCount(0);
+  // The whole map can be seen at once, without the line of stops below it.
+  await expect(page.locator(".strip")).toBeHidden();
+  for (const stop of await map.locator(".map-stop").all()) await expect(stop).toBeInViewport({ ratio: 1 });
   await shoot(page, "app-map");
   // Without its marker, a branch is cut off. The map says so and offers the way back.
   await map.getByRole("button", { name: /Reception/ }).first().click();
   await page.getByRole("button", { name: /Marker 2/ }).last().click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(map).toContainText("Nobody gets to");
+  await expect(faults).toHaveCount(1);
+  await expect(faults).toContainText("Nobody gets to");
   await shoot(page, "app-map-broken");
-  const before = await map.locator(".map-report li").count();
-  await map.locator(".map-report li .button").first().click();
-  await expect.poll(() => map.locator(".map-report li").count()).toBeLessThan(before);
+  await faults.getByRole("button", { name: /^Lead there from/ }).click();
+  await expect(faults).toHaveCount(0);
+  await expect(page.locator(".map-stop[data-lost]")).toHaveCount(0);
+  // Without the first stop every road is torn. Each click puts one of them right.
+  await turn(page, "Markers");
+  await page.locator(".strip li button").first().click();
+  await page.locator(".stop-tools").getByRole("button", { name: "Delete" }).click();
+  await turn(page, /^Map/);
+  await expect(faults.first()).toBeVisible();
+  await shoot(page, "app-map-torn");
+  let left = await faults.count();
+  while (left > 0) {
+    await faults.first().getByRole("button").click();
+    await expect.poll(() => faults.count(), "each click shortens the list").toBeLessThan(left);
+    left = await faults.count();
+  }
+  await expect(page.locator(".map-stop[data-lost]")).toHaveCount(0);
+  await expect(report.locator("p[data-good]")).toBeVisible();
 });
 
 test("a road is drawn on the map by pulling it to another stop", async ({ page }) => {
@@ -256,12 +278,145 @@ test("closing the tab loses nothing, and forgetting is real", async ({ page }) =
   await shoot(page, "app-tours");
   await page.locator(".shelf").first().getByRole("button", { name: /Follow the signs/ }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Kept for tomorrow");
+  // One click does not delete anything: it asks, and says how much would go.
+  const keeps = page.getByRole("switch", { name: "Keep my tours on this device" });
   await page.locator(".safe").click();
-  await page.getByRole("switch", { name: /Keep my tours/ }).click();
+  await keeps.click();
+  await expect(page.getByText("This deletes the 1 tour that is kept on this device, for good.")).toBeVisible();
+  await shoot(page, "app-stop-keeping");
+  await page.getByRole("button", { name: "Go on keeping" }).click();
+  await expect(keeps).toBeChecked();
+  await expect(page.locator(".safe")).toContainText("Saved");
+  await keeps.click();
+  await page.getByRole("button", { name: "Delete and stop keeping" }).click();
   await expect(page.locator(".safe")).toContainText("Not saved");
+  await expect(page.getByLabel("Title", { exact: true }), "what is on the screen stays").toHaveValue("Kept for tomorrow");
+  await page.keyboard.press("Escape");
+  // A tour that is not kept makes room for another one only when its owner agrees.
+  await page.getByRole("button", { name: "Tours" }).click();
+  await page.getByRole("button", { name: /The plant clinic/ }).click();
+  const question = page.getByRole("dialog", { name: "This tour is not saved" });
+  await expect(question).toContainText("Follow the signs");
+  await shoot(page, "app-leave");
+  const { name } = await saved(page, () => question.getByRole("button", { name: "Save project" }).click());
+  expect(name).toBe("Follow the signs.demotrail.json");
+  await question.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Kept for tomorrow");
+  await page.getByRole("button", { name: "Tours" }).click();
+  await page.getByRole("button", { name: /The plant clinic/ }).click();
+  await question.getByRole("button", { name: "Go on without it" }).click();
+  await expect(page.getByLabel("Tour title")).toHaveValue("The plant clinic");
+  await page.getByLabel("Title", { exact: true }).fill("Never kept");
   page.on("dialog", (dialog) => void dialog.accept());
   await page.reload();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Follow the marker");
+});
+
+test("two tabs with two tours lose neither of them", async ({ page, context }) => {
+  await open(page);
+  const nameIn = (tab: Page) => tab.getByLabel("Tour title");
+  await nameIn(page).fill("In the first tab");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  const other = await context.newPage();
+  await open(other, "/editor/?sample");
+  await nameIn(other).fill("In the second tab");
+  await expect(other.locator(".safe")).toContainText("Saved");
+  // The first tab goes on, and the second one is closed.
+  await page.getByLabel("Title", { exact: true }).fill("Changed afterwards");
+  await expect(page.locator(".safe")).toContainText("Saving");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  await other.close();
+  await page.getByRole("button", { name: "Tours" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /In the second tab/ }).click();
+  await expect(nameIn(page)).toHaveValue("In the second tab");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Follow the marker");
+  await page.getByRole("button", { name: "Tours" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /In the first tab/ })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /In the second tab/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // The same tour in two tabs is allowed, but nobody does it without knowing.
+  const twin = await context.newPage();
+  await open(twin);
+  await expect(nameIn(twin)).toHaveValue("In the second tab");
+  await expect(twin.getByText("This tour is open in another tab too.")).toBeVisible();
+  await shoot(twin, "app-twice");
+  await twin.getByRole("button", { name: "Work on a copy" }).click();
+  await expect(nameIn(twin)).toHaveValue("In the second tab copy");
+  await expect(nameIn(page)).toHaveValue("In the second tab");
+});
+
+test("the last letters before a reload are kept", async ({ page }) => {
+  await open(page);
+  const note = page.locator("#stop-note");
+  await note.fill("First words");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  await note.press("End");
+  await note.pressSequentially(" and three more", { delay: 20 });
+  await page.reload();
+  await expect(note).toHaveValue("First words and three more");
+});
+
+test("a deleted stop comes back, and nothing else is undone instead", async ({ page }) => {
+  await open(page);
+  const names = page.locator(".strip-name");
+  const before = await names.allTextContents();
+  const remove = page.locator(".stop-tools").getByRole("button", { name: "Delete" });
+  const news = page.getByText("Deleted “Follow the marker”.");
+  const back = page.locator(".k-toast").getByRole("button", { name: "Undo" });
+  await remove.click();
+  await expect(names).toHaveCount(before.length - 1);
+  await expect(news).toBeVisible();
+  await back.click();
+  expect(await names.allTextContents()).toEqual(before);
+  // After another change the button would take back that one, so the message is gone.
+  await remove.click();
+  await expect(news).toBeVisible();
+  await page.getByLabel("Title", { exact: true }).fill("Something else");
+  await expect(news).toBeHidden();
+  await expect(back).toHaveCount(0);
+  // Undo in the bar still takes back one step after the other.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(await names.allTextContents()).toEqual(before);
+});
+
+test("colours and numbers are taken as they are typed", async ({ page }) => {
+  await open(page);
+  await turn(page, "Look");
+  const stage = page.locator(".edit-player");
+  const accent = () => stage.evaluate((element) => element.style.getPropertyValue("--dt-accent"));
+  const colour = page.getByLabel("Colour of the markers", { exact: true });
+  const type = async (field: Locator, text: string) => {
+    await field.press("ControlOrMeta+a");
+    await field.pressSequentially(text, { delay: 30 });
+    await expect(field).toHaveValue(text);
+  };
+  await type(colour, "#0b7a4b");
+  await expect.poll(accent).toBe("#0b7a4b");
+  // Three digits may still become six, so they count when the field is done.
+  await type(colour, "f06");
+  await page.waitForTimeout(200);
+  expect(await accent()).toBe("#0b7a4b");
+  await colour.press("Enter");
+  await expect.poll(accent).toBe("#ff0066");
+  await expect(colour).toHaveValue("#ff0066");
+  // Escape gives up, and what is no colour changes nothing.
+  await type(colour, "12345");
+  await colour.press("Escape");
+  await expect(colour).toHaveValue("#ff0066");
+  await type(colour, "blue");
+  await colour.blur();
+  await expect(colour).toHaveValue("#ff0066");
+  expect(await accent()).toBe("#ff0066");
+  const dim = page.getByRole("textbox", { name: "Darken everything else" });
+  await type(dim, "30");
+  await dim.blur();
+  await expect(dim).toHaveValue("30");
+  await expect(page.getByRole("slider", { name: "Darken everything else" })).toHaveValue("30");
+  await type(dim, "500");
+  await dim.press("Enter");
+  await expect(dim).toHaveValue("80");
 });
 
 test("nothing gets lost between the draft, the shelf and slow work", async ({ page }) => {
@@ -414,7 +569,15 @@ test("the code for a website, and one stop as a picture", async ({ page }) => {
   test.setTimeout(120_000);
   await open(page);
   await page.getByRole("button", { name: "Download", exact: true }).click();
-  await turn(page, /^Your website/);
+  // The window and its signs stand still, whatever is chosen.
+  const places = new Set<string>();
+  for (const format of [/^HTML file/, /^Video/, /^Picture/, /^Project file/, /^Your website/]) {
+    await turn(page, format);
+    await page.waitForTimeout(250);
+    const [frame, sign] = [await page.locator(".export").boundingBox(), await page.locator(".posts label").first().boundingBox()];
+    places.add([frame?.y, frame?.height, sign?.y].map((one) => Math.round(one ?? -1)).join());
+  }
+  expect([...places]).toHaveLength(1);
   await expect(page.getByRole("button", { name: "Copy the code" })).toBeDisabled();
   await page.getByLabel("Address of the HTML file").fill("example.com/tour.html");
   await settle(page);
@@ -450,6 +613,8 @@ test("the code for a website, and one stop as a picture", async ({ page }) => {
   await page.waitForTimeout(300);
   await shoot(page, "app-picture");
   const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Download the picture" }).click());
+  // What came of it stands beside the button, not behind the window.
+  await expect(page.getByRole("dialog").getByRole("status").getByText(/^Saved Follow the signs 1\.png, \d/)).toBeInViewport({ ratio: 1 });
   expect(name).toBe("Follow the signs 1.png");
   expect(bytes.subarray(1, 4).toString()).toBe("PNG");
   // Another stop, and only its screenshot: the covers are on it all the same.
@@ -635,6 +800,19 @@ test("a broken picture does not hold up the others", async ({ page }) => {
   await expect(page.locator(".strip li:not(.strip-add) button")).toHaveCount(2);
   await expect(page.getByText(/^Left out 2 torn\.png\./)).toBeVisible();
   await shoot(page, "app-left-out");
+  // Something else among them is named as well.
+  const mixed = await page.evaluateHandle(
+    (bytes) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(bytes)], "3 later.png", { type: "image/png" }));
+      data.items.add(new File(["Do not forget the basil"], "notes.txt", { type: "text/plain" }));
+      return data;
+    },
+    [...secret("3 later.png").buffer],
+  );
+  await page.locator("body").dispatchEvent("drop", { dataTransfer: mixed });
+  await expect(page.locator(".strip-name").nth(2)).toHaveText("later");
+  await expect(page.getByText("Left out notes.txt. Only pictures and project files fit here.")).toBeVisible();
   // Alone it changes nothing.
   await files.setInputFiles([broken]);
   await expect(page.getByText("Could not open that image.")).toBeVisible();
@@ -798,6 +976,14 @@ test("a long text, twelve choices and forty stops stay usable", async ({ page })
   await turn(page, /^Map/);
   await settle(page);
   await shoot(page, "app-many-map");
+  // Equal remarks are one, and the whole line fits as a row of numbers.
+  await expect(page.locator(".map-report li")).toHaveCount(1);
+  await expect(page.locator(".map-report li")).toContainText("40 stops have no marker.");
+  await page.getByRole("button", { name: "Fit all" }).click();
+  await settle(page);
+  await shoot(page, "app-many-map-all");
+  await expect(page.locator('[data-stop="0"]')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('[data-stop="39"]')).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(1300);
   await shoot(page, "app-many-play");
@@ -843,13 +1029,43 @@ test("other languages and the end of the road", async ({ page }) => {
   await shoot(page, "app-404");
 });
 
+test.describe("before anything has loaded", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the editor already stands where it will stay", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await page.goto("/editor/");
+    const box = async (part: string) => {
+      const found = await page.locator(part).boundingBox();
+      if (!found) throw new Error(`no ${part}`);
+      return found;
+    };
+    const [panel, strip, stage] = [await box(".panel"), await box(".strip"), await box(".stage")];
+    expect(panel.width).toBe(396);
+    expect(panel.x + panel.width).toBe(sizes.desktop.width);
+    expect(strip.width).toBe(sizes.desktop.width);
+    expect(strip.y).toBeGreaterThan(stage.y + stage.height - 1);
+    expect(stage.width).toBe(sizes.desktop.width - 396);
+    await shoot(page, "app-first-paint");
+  });
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
   test("the same tour is changed, kept and downloaded", async ({ page }) => {
     const problems = watch(page);
     await open(page);
     await shoot(page, "app-phone");
-    const title = page.getByLabel("Title", { exact: true });
+    // The sign stands right below the picture, and that is where its words are written.
+    const title = page.getByLabel("What does your sign say?");
+    const plate = page.locator(".sign-plate");
+    const under = async () => {
+      const [picture, sign] = [await page.locator(".stage").boundingBox(), await title.boundingBox()];
+      if (!picture || !sign) throw new Error("no sign");
+      return sign.y - picture.y - picture.height;
+    };
+    await expect(title).toBeInViewport({ ratio: 1 });
+    expect(await under()).toBeGreaterThan(0);
+    expect(await under()).toBeLessThan(90);
     await title.fill("On the train");
     await page.getByRole("button", { name: "Undo", exact: true }).tap();
     await expect(title).toHaveValue("Follow the marker");
@@ -860,6 +1076,9 @@ test.describe("on a phone", () => {
     if (!glass) throw new Error("no picture");
     await page.touchscreen.tap(glass.x + 60, glass.y + 60);
     await expect(page.locator(markers)).toHaveCount(2);
+    await expect(plate.getByRole("button")).toHaveCount(2);
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await shoot(page, "app-phone-sign");
     await page.getByRole("radio", { name: /^Map/ }).tap();
     await expect(page.locator(".map-stop")).toHaveCount(5);
     await shoot(page, "app-phone-map");

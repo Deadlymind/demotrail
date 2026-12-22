@@ -50,24 +50,38 @@ export function makeWays() {
 export type Ways = ReturnType<typeof makeWays>;
 export const { goal, lead, ahead, caption } = makeWays();
 
-/** One way out of a stop. `pin` is the marker, or -1 for the "Next" button of a stop without markers. */
+/** One way out of a stop. `pin` is the marker, or -1 for the "Next" button where no marker leads to a stop. */
 export type Way = { from: number; pin: number; to: number };
 
+/** True when visitors leave this stop with the "Next" button only: it has no marker, or none that leads on in the tour. */
+export const goesOnByItself = (stops: readonly Stop[], at: number): boolean =>
+  stops[at].spots.every((spot) => {
+    const to = goal(stops, at, spot.target);
+    return to === -2 || to === at;
+  });
+
 export function waysOf(stops: readonly Stop[], markersOnly = false): Way[] {
-  return stops.flatMap((stop, from): Way[] => (stop.spots.length || markersOnly ? stop.spots.map((spot, pin) => ({ from, pin, to: goal(stops, from, spot.target) })) : [{ from, pin: -1, to: lead(stops, from) }]));
+  return stops.flatMap((stop, from): Way[] => {
+    const marked = stop.spots.map((spot, pin) => ({ from, pin, to: goal(stops, from, spot.target) }));
+    return markersOnly || !goesOnByItself(stops, from) ? marked : [...marked, { from, pin: -1, to: lead(stops, from) }];
+  });
 }
 
 export type Finding =
-  /** Nobody gets to this stop. */
-  | { kind: "lost"; at: number }
-  /** There is nothing to follow here, although the tour goes on. */
-  | { kind: "bare"; at: number }
+  /** Nobody gets to this stop, nor to the `more` stops behind it. A road from the stop `from` would open them all. */
+  | { kind: "lost"; at: number; from: number; more: number }
+  /** There is no marker here and on `count` stops in all, although the tour goes on. */
+  | { kind: "bare"; at: number; count: number }
   /** The way stops here, although this is not the end. Only for visitors who follow markers and nothing else. */
   | { kind: "stuck"; at: number }
-  /** From here a visitor never gets to an end. */
+  /** The way runs in a circle, and nobody gets out of it. This is its last stop. */
   | { kind: "circle"; at: number }
   /** This marker leads to the stop it is on. */
   | { kind: "self"; at: number; pin: number };
+
+/** What a repair can put right. */
+export type Fault = Extract<Finding, { kind: "lost" | "circle" | "self" }>;
+export const isFault = (finding: Finding): finding is Fault => finding.kind === "lost" || finding.kind === "circle" || finding.kind === "self";
 
 export type Survey = {
   reached: boolean[];
@@ -82,6 +96,8 @@ export type Survey = {
 };
 
 const enough = 500;
+/** As many markers as a stop can have, less the two that a repair may add. */
+const full = 29;
 
 /**
  * Walks every way through the tour and notes what a visitor would stumble over.
@@ -91,16 +107,21 @@ export function survey(stops: readonly Stop[], markersOnly = false): Survey {
   const count = stops.length;
   const ways = waysOf(stops, markersOnly);
   const next = stops.map((_, at) => [...new Set(ways.filter((way) => way.from === at && way.to >= 0 && way.to !== at).map((way) => way.to))]);
-  const ends = stops.map((_, at) => (markersOnly ? at === count - 1 : lead(stops, at) < 0) || ways.some((way) => way.from === at && way.to < 0));
+  // A link opens beside the tour, so it is no end of it.
+  const ends = stops.map((_, at) => (markersOnly ? at === count - 1 : lead(stops, at) < 0) || ways.some((way) => way.from === at && way.to === -1));
 
-  const reached = stops.map(() => false);
-  const walk = count ? [0] : [];
-  while (walk.length) {
-    const at = walk.pop() as number;
-    if (reached[at]) continue;
-    reached[at] = true;
-    walk.push(...next[at]);
-  }
+  /** Every stop that can be reached from here, this one included. */
+  const reach = (first: number, into: boolean[] = stops.map(() => false)): boolean[] => {
+    const walk = [first];
+    while (walk.length) {
+      const at = walk.pop() as number;
+      if (into[at]) continue;
+      into[at] = true;
+      walk.push(...next[at]);
+    }
+    return into;
+  };
+  const reached = count ? reach(0) : [];
 
   // Backwards from the ends: whoever is not found this way can never leave.
   const leaves = [...ends];
@@ -114,12 +135,32 @@ export function survey(stops: readonly Stop[], markersOnly = false): Survey {
   }
 
   const findings: Finding[] = [];
-  for (let at = 0; at < count; at += 1) {
-    if (!reached[at]) findings.push({ kind: "lost", at });
-    else if (!stops[at].spots.length && at < count - 1) findings.push({ kind: markersOnly ? "stuck" : "bare", at });
-    if (reached[at] && !leaves[at] && next[at].length) findings.push({ kind: "circle", at });
+  // Of a branch that nobody gets to, only its first stop is named: one road there opens all of it.
+  const opened = [...reached];
+  for (const arrivals of [false, true]) {
+    for (let at = 0; at < count; at += 1) {
+      if (opened[at] || ways.some((way) => way.to === at && way.from !== at && !reached[way.from]) !== arrivals) continue;
+      const behind = reach(at).filter((one, index) => one && !reached[index]).length - 1;
+      reach(at, opened);
+      // The nearest stop before it that people see and that has room for the marker.
+      const before = stops.map((_, index) => index).filter((index) => index < at && reached[index]);
+      findings.push({ kind: "lost", at, from: before.findLast((index) => stops[index].spots.length < full) ?? before[before.length - 1], more: behind });
+    }
   }
-  for (const way of ways) if (way.pin >= 0 && way.to === way.from) findings.push({ kind: "self", at: way.from, pin: way.pin });
+  const bare = stops.map((_, at) => at).filter((at) => reached[at] && !stops[at].spots.length && at < count - 1);
+  if (markersOnly) for (const at of bare) findings.push({ kind: "stuck", at });
+  // Whoever cannot leave ends up in a circle. One way out of each circle is enough for all of them.
+  const rounds = stops.map((_, at) => (leaves[at] || !next[at].length ? null : reach(at)));
+  rounds.forEach((round, at) => {
+    if (!round) return;
+    const inside = stops.map((_, index) => index).filter((index) => round[index]);
+    const door = inside.findLast((index) => stops[index].spots.length < full) ?? inside[inside.length - 1];
+    if (door === at && inside.every((index) => rounds[index]?.[at])) findings.push({ kind: "circle", at });
+  });
+  // The only stop of a tour that has just begun leads on as soon as there is another one.
+  for (const way of ways) if (way.pin >= 0 && way.to === way.from && stops[way.from].spots[way.pin].target) findings.push({ kind: "self", at: way.from, pin: way.pin });
+  // No mistake, but worth a look. That is why it comes last.
+  if (bare.length && !markersOnly) findings.push({ kind: "bare", at: bare[0], count: bare.length });
 
   let routes = 0;
   let longest = 0;

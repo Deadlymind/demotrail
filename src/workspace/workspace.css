@@ -9,6 +9,13 @@
 .work[data-empty] {
   grid-template: "bar" auto "stage" minmax(0, 1fr) / minmax(0, 1fr);
 }
+/* The map shows every stop, so it takes the place of the line below it. */
+.work[data-mode="map"]:not([data-empty]) {
+  grid-template-rows: auto minmax(0, 1fr) 0;
+}
+.work[data-mode="map"] .strip {
+  display: none;
+}
 
 .bar {
   grid-area: bar;
@@ -50,8 +57,15 @@
   color: var(--quiet);
   font-size: 15px;
 }
-.sheet > * + * {
+.sheet > div > * + * {
   margin-top: 12px;
+}
+.ask {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border: 2px solid var(--red);
+  border-radius: 8px;
 }
 .modes {
   flex-wrap: nowrap;
@@ -166,13 +180,39 @@
 .edit-stage .dt-sign {
   cursor: text;
 }
+/* The chosen marker is hollow, so that what it stands on can be seen. Its number moves to the edge. */
 .edit-stage .dt-mark[data-chosen]::before {
   content: "";
   position: absolute;
-  inset: -3px;
-  border: 4px solid #ffffff;
+  inset: 2px;
+  border: 5px solid var(--dt-accent);
   border-radius: 50%;
-  outline: 3px solid #0a1b3d;
+  outline: 2px solid #0a1b3d;
+  box-shadow:
+    inset 0 0 0 2px #0a1b3d,
+    0 0 0 4px #ffffff;
+}
+.edit-stage .dt-mark[data-chosen]::after {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  background:
+    linear-gradient(#0a1b3d, #0a1b3d) 50% 50% / 100% 2px no-repeat,
+    linear-gradient(#0a1b3d, #0a1b3d) 50% 50% / 2px 100% no-repeat;
+  filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff);
+}
+.edit-stage .dt-mark[data-chosen] .dt-disc {
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  right: -9px;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  transform: none;
+}
+.edit-stage .dt-mark[data-chosen] .dt-disc:has(.dt-icon) {
+  display: none;
 }
 .cover-stage {
   display: grid;
@@ -204,8 +244,8 @@
 }
 
 .map-view {
+  position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
   background: var(--ground);
 }
 .work[data-mode="map"] .stage {
@@ -219,6 +259,16 @@
   display: grid;
   align-items: safe center;
 }
+.map-fit {
+  position: absolute;
+  bottom: 20px;
+  inset-inline-end: 24px;
+}
+.map-fit[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
 .map-stop small {
   display: block;
   margin-top: 2px;
@@ -231,41 +281,49 @@
   font-weight: 700;
 }
 .map-report {
-  max-height: 188px;
-  padding: 12px 24px 16px;
-  overflow: auto;
+  padding: 20px 22px;
 }
-.map-report p {
+.map-report > p {
   display: flex;
   gap: 11px;
+  font-size: 18px;
+  line-height: 1.35;
 }
-.map-report p > svg {
+.map-report > p > svg {
   flex: none;
   color: var(--red);
 }
-.map-report p[data-good] > svg {
+.map-report > p[data-good] > svg {
   color: var(--rail);
 }
-.map-how {
-  margin-top: 2px;
-  padding-inline-start: 33px;
-  color: var(--quiet);
-  font-size: 16px;
+.map-report ul {
+  margin-top: 14px;
 }
 .map-report li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 20px;
-  padding: 7px 0;
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  padding-block: 13px 15px;
   border-top: 2px solid var(--line);
+  line-height: 1.4;
 }
-.map-report ul {
-  margin-top: 8px;
+.map-report li:last-child {
+  padding-bottom: 0;
 }
-.map-report li > span {
-  flex: 1 1 260px;
+.map-report li .button {
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+/* Not a fault, only good to know. */
+.map-report li[data-kind="bare"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 11px;
+  color: var(--quiet);
+}
+.map-report li[data-kind="bare"] .button {
+  grid-column: 2;
+  margin-inline-start: -16px;
 }
 
 .beginning {
@@ -572,9 +630,103 @@
   box-shadow: 0 0 0 9px var(--wash);
 }
 
+/* The sign below the picture, on a phone. */
+.sign-plate {
+  order: 4;
+  width: 100%;
+  padding: 22px 12px 14px;
+}
+.sign-plate > div {
+  position: relative;
+  padding: 17px 20px 14px;
+  color: var(--letters);
+}
+.sign-plate svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+}
+.sign-plate label,
+.sign-plate textarea,
+.sign-plate ol {
+  position: relative;
+}
+.sign-plate label {
+  display: grid;
+}
+.sign-plate label > span {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.sign-plate input,
+.sign-plate textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 0 5px;
+  border: 0;
+  border-bottom: 2px solid;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  line-height: 1.3;
+}
+.sign-plate input {
+  font-size: 22px;
+  font-weight: 900;
+}
+.sign-plate textarea {
+  margin-top: 6px;
+  border-bottom: 0;
+  font-size: 17px;
+  resize: none;
+  field-sizing: content;
+}
+.sign-plate ::placeholder {
+  color: inherit;
+  opacity: 0.85;
+  font-weight: 400;
+}
+.sign-plate :focus-visible {
+  outline-color: var(--letters);
+}
+.sign-plate ol {
+  display: grid;
+  margin-inline: -6px;
+}
+.sign-plate ol button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.sign-plate ol button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--letters) 16%, transparent);
+}
+.sign-plate ol b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding-top: 2px;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: 900;
+}
+
 /* The line of stops: the rail with its stations, below each station its picture and its name. */
 .strip {
-  --w: 136px;
+  --least: 112px;
+  --most: 176px;
   --plate: 62px;
   /* Where the stations stand, measured from the top of the field. */
   --top: 18px;
@@ -587,18 +739,24 @@
     inset 0 8px 0 #ffffff;
 }
 .strip-box {
+  container-type: inline-size;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
   scrollbar-color: #ffffff66 transparent;
 }
+/* Few stops share the whole width, many keep the least that a name needs. */
 .strip-field {
+  --w: clamp(var(--least), (100cqw - 24px - var(--note, 0px)) / (var(--all) + 1), var(--most));
   position: relative;
-  width: calc(var(--w) * (var(--all) + 1));
+  width: calc(var(--w) * (var(--all) + 1) + var(--note, 0px) + 24px);
   min-width: 100%;
   padding: var(--top) 12px 9px;
 }
 .strip-field[data-jumps] {
   --top: 46px;
+}
+.strip-field[data-note] {
+  --note: 250px;
 }
 .strip ol {
   display: flex;
@@ -722,15 +880,21 @@
   border-color: var(--yellow);
   box-shadow: 0 0 0 2px var(--yellow);
 }
+/* Always as high as two lines, so the picture above does not move while a name is typed. */
 .strip-name {
-  max-width: 100%;
+  display: -webkit-box;
+  width: 100%;
+  height: 2.5em;
   overflow: hidden;
   padding: 0 7px;
   font-size: 15px;
   font-weight: 700;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .strip [aria-current] .strip-name {
   font-weight: 900;
@@ -738,7 +902,7 @@
 .strip li[data-lost] .strip-plate img {
   opacity: 0.45;
 }
-.strip li[data-lost] .strip-dot {
+.strip li[data-lost] button:not([aria-current]) .strip-dot {
   border-color: #ffd5d0;
   border-style: dotted;
 }
@@ -755,7 +919,7 @@
 }
 .strip .strip-note {
   align-self: center;
-  width: 230px;
+  width: calc(var(--note) - 20px);
   margin-inline-start: 14px;
   padding-top: 18px;
   font-size: 16px;
@@ -889,19 +1053,36 @@
   font-size: 26px;
 }
 
-/* Where a tour can go */
+/* Where a tour can go. The window has the same height for everything, so its signs stand still. */
+.export {
+  height: calc(100dvh - 20px);
+}
 @media (min-width: 641px) {
   .export {
-    width: min(960px, calc(100vw - 24px));
+    width: min(1080px, calc(100vw - 24px));
+    height: min(800px, 100dvh - 24px);
   }
 }
 .export .window-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
   padding-bottom: 0;
 }
 .export-body {
   display: grid;
+  flex: 1;
   grid-template-columns: 232px minmax(0, 1fr);
   gap: 40px;
+}
+/* Messages stand above the row with the button. */
+html:has(.export[open]) {
+  --k-toast-bottom: calc((100dvh - min(800px, 100dvh - 24px)) / 2 + 100px);
+}
+@media (max-width: 640px) {
+  html:has(.export[open]) {
+    --k-toast-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
 }
 .posts {
   position: sticky;
@@ -966,11 +1147,10 @@
   text-underline-offset: 5px;
 }
 .export-pane {
-  display: grid;
-  align-content: start;
-  grid-template-rows: auto;
-  gap: 18px;
-  min-height: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 .export-pane > p:first-child {
   max-width: 58ch;
@@ -980,7 +1160,7 @@
   position: sticky;
   z-index: 3;
   bottom: 0;
-  align-self: end;
+  margin-top: auto;
   padding-block: 12px 24px;
   background: var(--sheet);
 }
@@ -996,9 +1176,37 @@
   padding-inline: 22px;
   font-size: 18px;
 }
-.facts {
+.result {
+  display: flex;
+  flex: 1 1 240px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+.result p {
+  display: flex;
+  flex: 1 1 180px;
+  gap: 8px;
+  padding-top: 3px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.result p > svg {
+  flex: none;
+  color: var(--rail);
+}
+.sizes {
   display: grid;
-  gap: 7px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 16px 32px;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
 }
 .facts li {
   position: relative;
@@ -1031,8 +1239,10 @@
 .warning > span {
   flex: 1 1 220px;
 }
+/* At least four lines of it can be read. */
 .code {
-  max-height: 150px;
+  flex: 1 0 118px;
+  height: 118px;
   margin: 0;
   padding: 13px 15px;
   overflow: auto;
@@ -1042,17 +1252,17 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The picture takes the room that the settings leave. */
 .reel {
   display: grid;
+  flex: 1 0 200px;
   place-items: center;
-  height: min(340px, 36svh);
+  container-type: size;
   border-radius: 8px;
   background: var(--ground);
 }
 .reel > * {
-  max-width: 100%;
-  max-height: min(340px, 36svh);
-  width: auto;
+  width: min(100cqw, 100cqh * var(--ratio));
   height: auto;
   border-radius: 4px;
 }
@@ -1162,19 +1372,23 @@
   .modes span {
     padding-inline: 11px;
   }
+}
+/* Only the mark has room beside the title. Its word is still read out. */
+@media (max-width: 1180px) {
+  .safe {
+    padding-inline: 10px;
+  }
   .safe span {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
 /* On a low screen the picture gets the room. */
 @media (max-height: 800px) and (min-width: 861px) {
-  .reel {
-    height: clamp(150px, 100svh - 524px, 340px);
-  }
-  .reel > * {
-    max-height: clamp(150px, 100svh - 524px, 340px);
-  }
   .strip {
     --plate: 46px;
   }
@@ -1204,12 +1418,6 @@
     flex: 1 1 0;
     padding-inline: 6px;
     font-size: 18px;
-  }
-  .safe {
-    padding-inline: 10px;
-  }
-  .safe span {
-    display: none;
   }
   .bar-back {
     order: 2;
@@ -1282,8 +1490,11 @@
     height: clamp(250px, 46svh, 420px);
   }
   .map-report {
-    max-height: none;
-    padding-inline: 14px;
+    padding-inline: 16px;
+  }
+  .map-fit {
+    bottom: 12px;
+    inset-inline-end: 14px;
   }
   .work[data-empty] .stage {
     position: relative;
@@ -1295,7 +1506,7 @@
     padding: 36px 28px 30px;
   }
   .strip {
-    --w: 100px;
+    --least: 106px;
     --plate: 50px;
     order: 5;
     width: 100%;
@@ -1327,6 +1538,10 @@
   }
   .bar-out .button {
     min-height: 50px;
+  }
+  /* Messages stand above the bar. */
+  html:has(.bar-out) {
+    --k-toast-bottom: calc(82px + env(safe-area-inset-bottom));
   }
   .theatre > header {
     padding-inline: 14px 4px;
@@ -1380,8 +1595,8 @@
   .posts b {
     font-size: 16px;
   }
-  .export-pane {
-    min-height: 0;
+  .sizes {
+    grid-template-columns: minmax(0, 1fr);
   }
   .export-do {
     padding-bottom: calc(14px + env(safe-area-inset-bottom));

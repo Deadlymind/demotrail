@@ -14,7 +14,7 @@ Turn screenshots into a tour people can follow. Put yellow markers on your pictu
 - **Eight themes, four kinds of signs, your own colours.** From motorway to museum card, with a browser or phone frame.
 - **Exports.** One HTML file that loads nothing from the internet, an embed code in the size you choose, MP4 or WebM made in the browser, a single stop as PNG, and a project file.
 - **Presenting.** Notes for every stop beside the tour or in a second window, with a clock. A clicker for slides works.
-- **Nothing lost.** The current tour and the ones before it stay on the device until you clear them. Undo, redo, and a key for almost everything (press `?`).
+- **Nothing lost.** Every tour stays on the device in an entry of its own until you delete it, also when you work in two tabs. Undo, redo, and a key for almost everything (press `?`).
 
 The interface speaks 20 languages, also from right to left, and so do the buttons of the tours it makes.
 
@@ -24,7 +24,7 @@ A static Next.js site without a server. The interesting parts have no framework 
 
 | Folder | What is in it |
 | --- | --- |
-| `src/engine` | The tour itself: `trail.ts` (the data and every change to it), `ways.ts` (where markers lead, what is out of reach), `stage.ts` (camera, pointer, shape and place of the signs), `player.ts` (the player), `map.ts` (the route map) |
+| `src/engine` | The tour itself: `trail.ts` (the data and every change to it), `ways.ts` (where markers lead, what is out of reach), `repair.ts` (puts it right), `stage.ts` (camera, pointer, shape and place of the signs), `player.ts` (the player), `map.ts` (the route map) |
 | `src/engine/page.ts` | Writes the HTML file. The player and its geometry are self-contained functions, and their source text goes into every tour, so the editor, the home page and the file run the same code |
 | `src/engine/film.ts`, `video.ts`, `mp4.ts`, `webm.ts` | Draws the film on a canvas, encodes it with WebCodecs and writes the file |
 | `src/workspace` | The editor |

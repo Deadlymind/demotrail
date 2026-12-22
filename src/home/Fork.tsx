@@ -20,7 +20,7 @@ export function Fork() {
     [stops, closed],
   );
   const names = (list: readonly number[]) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(list.map((at) => nameOf(stops[at], at)));
-  const lost = found.findings.flatMap((one) => (one.kind === "lost" ? [one.at] : []));
+  const lost = stops.map((_, at) => at).filter((at) => !found.reached[at]);
   const stuck = found.findings.flatMap((one) => (one.kind === "stuck" ? [one.at] : []));
   const toggle = (track: Track) => {
     const next = new Set(closed);

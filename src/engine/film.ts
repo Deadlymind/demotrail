@@ -1,8 +1,8 @@
 import { loadImage } from "./pictures";
-import type { Show, Stop } from "./player";
+import type { PlayerWords, Show, Stop } from "./player";
 import { arrange, between, depart, ink, isAlike, isLong, type Layout, moment, outline, pace, passage, signRoom, travel, type View } from "./stage";
 import { clamp } from "./trail";
-import { ahead } from "./ways";
+import { ahead, caption } from "./ways";
 
 // The tour as a film: the main way, drawn on a canvas with the geometry of the
 // player. Nothing here records the screen, so a film is ready long before it
@@ -55,13 +55,15 @@ export function wrap(text: string, most: number, measure: (text: string) => numb
   return rows;
 }
 
-export type FilmOptions = { width: number; height: number; font: string };
+export type FilmOptions = { width: number; height: number; font: string; says: Pick<PlayerWords, "goTo" | "stop" | "arrived"> };
 
-export async function makeFilm(show: Show, { width, height, font }: FilmOptions): Promise<Film> {
+export async function makeFilm(show: Show, { width, height, font, says }: FilmOptions): Promise<Film> {
   const way = ahead(show.stops, 0);
+  // A choice says where it leads. A single marker only speaks when it has words of its own.
+  const captions = way.map((at) => show.stops[at].spots.map((spot, _, all) => (all.length > 1 ? caption(show.stops, at, spot, says) : spot.label)));
   const unit = Math.min(width / (width < height ? 440 : 900), height / 640);
   const family = `"${font}", system-ui, "Noto Sans", sans-serif`;
-  const text = way.map((at) => `${show.stops[at].title}${show.stops[at].note}${show.stops[at].spots.map((spot) => spot.label).join("")}`).join("") + show.title;
+  const text = way.map((at, index) => `${show.stops[at].title}${show.stops[at].note}${captions[index].join("")}`).join("") + show.title;
   await Promise.all([400, 700, 900].map((weight) => document.fonts.load(`${weight} 20px "${font}"`, text).catch(() => [])));
   const images = await Promise.all(way.map((at) => loadImage(show.stops[at].src)));
 
@@ -97,9 +99,9 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     const title = words(stop.title, most, type.weight, type.title * unit, 1.12);
     const note = words(stop.note, most, 400, type.note * unit, 1.4);
     const several = stop.spots.length > 1;
-    const directions = stop.spots.flatMap((spot, pin) => {
-      if (!several && !spot.label) return [];
-      const label = words(spot.label || show.stops.find((one) => one.id === spot.target)?.title || "", most - 45 * unit, 700, 16 * unit, 1.2);
+    const directions = captions[index].flatMap((line, pin) => {
+      if (!line) return [];
+      const label = words(line, most - 45 * unit, 700, 16 * unit, 1.2);
       return [{ badge: several ? new Intl.NumberFormat(show.lang).format(pin + 1) : "", words: label, height: Math.max(44 * unit, tall(label) + 10 * unit) }];
     });
     const listH = directions.reduce((sum, row) => sum + row.height + 2 * unit, 0);

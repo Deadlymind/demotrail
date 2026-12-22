@@ -1,6 +1,7 @@
 import { toShow } from "@/engine/pictures";
 import type { Show } from "@/engine/player";
 import type { Trail } from "@/engine/trail";
+import { caption } from "@/engine/ways";
 import { rtl, t } from "@/i18n";
 import { playerWords } from "@/words";
 
@@ -21,7 +22,7 @@ export async function pageFile(show: Show, letters: boolean): Promise<Blob> {
 
 export async function filmOf(show: Show, width: number, height: number) {
   const [{ makeFilm }, { pageFont }] = await Promise.all([import("@/engine/film"), import("@/engine/fonts")]);
-  return makeFilm(show, { width, height, font: pageFont() });
+  return makeFilm(show, { width, height, font: pageFont(), says: playerWords() });
 }
 
 /** One stop as a still picture. Without its sign it is the covered screenshot and nothing else. */
@@ -37,8 +38,10 @@ export async function stillOf(show: Show, at: number, dressed: boolean): Promise
     board.getContext("2d")?.drawImage(await loadImage(stop.src), 0, 0, w, h);
     return board;
   }
-  // The names of the other stops are still needed for markers without words.
-  const alone = { ...show, line: false, pointer: false, stops: [stop, ...show.stops.filter((_, index) => index !== at)] };
+  // Away from the other stops, a choice without words of its own still says where it leads.
+  const several = stop.spots.length > 1;
+  const spots = stop.spots.map((spot) => (several ? { ...spot, label: caption(show.stops, at, spot, playerWords()) } : spot));
+  const alone = { ...show, line: false, pointer: false, stops: [{ ...stop, spots }] };
   const isTall = stop.h > stop.w;
   board.width = isTall ? 1200 : 1920;
   board.height = isTall ? Math.round(Math.min(2.1, Math.max(1.3, stop.h / stop.w + 0.35)) * 1200) : Math.round(Math.max(0.56, Math.min(0.8, stop.h / stop.w + 0.04)) * 1920);

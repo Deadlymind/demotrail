@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clinicTrail } from "@/samples/clinic";
 import { thirstyTrail } from "@/samples/thirsty";
 import { bend, planMap } from "./map";
-import { ahead, chart, goal, lead, makeWays, survey } from "./ways";
+import { ahead, caption, chart, goal, lead, makeWays, survey } from "./ways";
 
 /** Stops with the ids 1, 2, 3 …, each with the targets of its markers. */
 const tour = (...list: string[][]) => list.map((targets, at) => ({ id: String(at + 1), spots: targets.map((target) => ({ target })) }));
@@ -19,6 +19,21 @@ describe("ways", () => {
   });
   it("never run in circles", () => {
     expect(ahead(tour(["2"], ["3"], ["2"]), 0)).toEqual([0, 1, 2]);
+  });
+  it("are named by the words of the marker, or by where it leads", () => {
+    const says = { goTo: "Go to {title}", stop: "Stop {number}", arrived: "You have arrived" };
+    const stops = [
+      { id: "a", title: "First", spots: [] },
+      { id: "b", title: "", spots: [] },
+      { id: "c", title: "Costs $& more", spots: [] },
+    ];
+    const say = (at: number, target: string, label = "") => caption(stops, at, { label, target }, says);
+    expect(say(0, "", "Mine")).toBe("Mine");
+    expect(say(0, "")).toBe("Go to Stop 2");
+    expect(say(0, "c")).toBe("Go to Costs $& more");
+    expect(say(2, "")).toBe("Go to First");
+    expect(say(0, "#end")).toBe("You have arrived");
+    expect(say(0, "https://example.com/help")).toBe("example.com/help");
   });
   it("work as a piece of text, the way an exported tour carries them", () => {
     const copy = new Function(`return (${makeWays})()`)() as ReturnType<typeof makeWays>;

@@ -375,7 +375,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       stop.spots.forEach((spot, index) => {
         const to = ways.goal(show.stops, at, spot.target);
         const isLink = to === -2;
-        const name = spot.label || (isLink ? spot.target.replace(/^(https?:\/\/|mailto:|tel:)/i, "") : to < 0 ? words.arrived : fill(words.goTo, { title: stopName(to) }));
+        const name = ways.caption(show.stops, at, spot, words);
         const build = (className: string, parent: Element) => {
           const element = isLink ? make("a", className, parent) : make("button", className, parent);
           if (element instanceof win.HTMLAnchorElement) {

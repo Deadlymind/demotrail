@@ -411,6 +411,7 @@ test("the tour becomes a video", async ({ page }) => {
 });
 
 test("the code for a website, and one stop as a picture", async ({ page }) => {
+  test.setTimeout(120_000);
   await open(page);
   await page.getByRole("button", { name: "Download", exact: true }).click();
   await turn(page, /^Your website/);
@@ -422,6 +423,28 @@ test("the code for a website, and one stop as a picture", async ({ page }) => {
   const code = await page.evaluate(() => navigator.clipboard.readText());
   expect(code).toContain('<iframe src="https://example.com/tour.html" title="Follow the signs"');
   expect(code).toContain("max-width:960px");
+  // The whole tour in the code: it runs on somebody else's page without any file beside it.
+  await turn(page, /^In the code/);
+  await page.getByRole("button", { name: "Copy the code" }).click();
+  const whole = await page.evaluate(() => navigator.clipboard.readText());
+  const blog = await page.context().newPage();
+  const problems = watch(blog);
+  await blog.route("https://blog.example/**", (route) =>
+    route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="en"><title>A blog</title><body style="max-width:760px;margin:30px auto;font:19px/1.5 Georgia,serif"><h1>How I water my basil</h1><p>Five pictures say more than this page.</p>${whole}<p>That is all.</p></body></html>` }),
+  );
+  await blog.goto("https://blog.example/");
+  const tour = blog.frameLocator("iframe");
+  await expect(tour.locator(".dt-title").first()).toHaveText("Follow the marker");
+  await blog.waitForTimeout(1300);
+  await tour.locator(".dt-mark").first().click();
+  await expect(tour.locator(".dt-title").first()).toHaveText("The pointer leads");
+  await blog.waitForTimeout(1300);
+  await shoot(blog, "app-embed-blog");
+  // Left to itself, it goes on after a while.
+  await tour.getByRole("button", { name: "Play by itself" }).click();
+  await expect(tour.locator(".dt-title").first()).toHaveText("One thing at a time", { timeout: 25_000 });
+  expect(problems).toEqual([]);
+  await blog.close();
   await turn(page, /^Picture/);
   await expect(page.locator(".reel img")).toBeVisible();
   await page.waitForTimeout(300);
@@ -429,6 +452,14 @@ test("the code for a website, and one stop as a picture", async ({ page }) => {
   const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Download the picture" }).click());
   expect(name).toBe("Follow the signs 1.png");
   expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+  // Another stop, and only its screenshot: the covers are on it all the same.
+  await page.locator(".export select").selectOption("3");
+  await turn(page, "Only the screenshot");
+  const plain = await saved(page, () => page.getByRole("button", { name: "Download the picture" }).click());
+  expect(plain.name).toBe("Follow the signs 4.png");
+  expect(plain.bytes.readUInt32BE(16) / plain.bytes.readUInt32BE(20)).toBeCloseTo(1.6, 2);
+  await page.waitForTimeout(300);
+  await shoot(page, "app-picture-plain");
 });
 
 test("the notes stay with the presenter", async ({ page }) => {

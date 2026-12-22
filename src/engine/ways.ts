@@ -35,10 +35,20 @@ export function makeWays() {
     return way;
   }
 
-  return { goal, lead, ahead };
+  /** What stands beside a marker: its own words, or where it leads. */
+  function caption(stops: readonly (Stop & { title: string })[], at: number, spot: { label: string; target: string }, words: { goTo: string; stop: string; arrived: string }): string {
+    if (spot.label) return spot.label;
+    const to = goal(stops, at, spot.target);
+    if (to === -2) return spot.target.replace(/^(https?:\/\/|mailto:|tel:)/i, "");
+    if (to < 0) return words.arrived;
+    const title = stops[to].title || words.stop.replace("{number}", String(to + 1));
+    return words.goTo.replace("{title}", () => title);
+  }
+
+  return { goal, lead, ahead, caption };
 }
 export type Ways = ReturnType<typeof makeWays>;
-export const { goal, lead, ahead } = makeWays();
+export const { goal, lead, ahead, caption } = makeWays();
 
 /** One way out of a stop. `pin` is the marker, or -1 for the "Next" button of a stop without markers. */
 export type Way = { from: number; pin: number; to: number };

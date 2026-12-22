@@ -122,6 +122,10 @@ describe("pictures", () => {
     ["2 plants.png", "2 plants"],
   ])("named %s are called “%s”", (name, title) => {
     expect(titleOf(name)).toBe(title);
+    // Among numbered files the number only says which one comes first.
+    expect(titleOf("3 Pay.png")).toBe("3 Pay");
+    expect(titleOf("3 Pay.png", true)).toBe("Pay");
+    expect(titleOf("12.png", true)).toBe("");
   });
   it("keep nothing readable under a cover", () => {
     // Black and white stripes, two pixels wide: the finest letters are not finer.

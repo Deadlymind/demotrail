@@ -28,7 +28,11 @@
   margin-inline-start: -8px;
 }
 .tour-name {
-  flex: 0 1 340px;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 120px;
+  max-width: 380px;
+  field-sizing: content;
   border-color: transparent;
   background: none;
   font-size: 20px;
@@ -85,8 +89,6 @@
 }
 .bar-back {
   display: flex;
-  flex: 1 1 0;
-  justify-content: flex-end;
 }
 .bar-out {
   display: flex;
@@ -367,9 +369,30 @@
   font-weight: 800;
 }
 .stop-tools {
-  display: flex;
-  justify-content: space-between;
-  margin-inline: -10px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  margin: 2px -10px 0;
+}
+.stop-tools button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-height: 56px;
+  padding: 5px 1px 2px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.stop-tools button:hover:not(:disabled) {
+  background: var(--wash);
+}
+.stop-tools button:disabled {
+  color: var(--quiet);
+  opacity: 0.6;
 }
 [dir="rtl"] .turns {
   transform: scaleX(-1);
@@ -483,6 +506,7 @@
   gap: 12px 10px;
 }
 .themes legend {
+  grid-column: 1 / -1;
   float: inline-start;
   width: 100%;
   margin-bottom: 4px;
@@ -528,9 +552,12 @@
   box-shadow: 0 0 0 9px var(--wash);
 }
 
-/* The line of stops */
+/* The line of stops: the rail with its stations, below each station its picture and its name. */
 .strip {
   --w: 136px;
+  --plate: 62px;
+  /* Where the stations stand, measured from the top of the field. */
+  --top: 18px;
   grid-area: strip;
   min-width: 0;
   background: var(--blue);
@@ -548,7 +575,10 @@
   position: relative;
   width: calc(var(--w) * (var(--all) + 1));
   min-width: 100%;
-  padding: 16px 12px 10px;
+  padding: var(--top) 12px 9px;
+}
+.strip-field[data-jumps] {
+  --top: 46px;
 }
 .strip ol {
   display: flex;
@@ -562,9 +592,9 @@
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 5px;
+  gap: 4px;
   width: 100%;
-  padding-top: 26px;
+  padding-top: 38px;
   touch-action: pan-x;
 }
 .strip li > button:focus-visible {
@@ -573,7 +603,7 @@
 }
 .strip-jumps {
   position: absolute;
-  top: 16px;
+  top: calc(var(--top) - 38px);
   inset-inline-start: 12px;
   width: calc(var(--w) * var(--all));
   max-width: none;
@@ -595,7 +625,7 @@
 .strip-arrow {
   position: absolute;
   z-index: 1;
-  top: 47px;
+  top: calc(var(--top) - 5px);
   inset-inline-start: calc(12px + var(--w) * (var(--to) + 0.5 + 0.09 * var(--side)) - 6px);
   width: 12px;
   height: 9px;
@@ -607,7 +637,7 @@
 .strip li::before {
   content: "";
   position: absolute;
-  top: 47px;
+  top: 11px;
   inset-inline-start: 50%;
   width: 100%;
   height: 8px;
@@ -620,13 +650,9 @@
 .strip-add::before {
   display: none;
 }
-.strip li > button::before {
-  content: "";
-  height: 0;
-}
 .strip-dot {
   position: absolute;
-  top: 40px;
+  top: 4px;
   width: 22px;
   height: 22px;
   border: 5px solid #ffffff;
@@ -634,7 +660,7 @@
   background: var(--blue);
 }
 .strip [aria-current] .strip-dot {
-  top: 36px;
+  top: 0;
   width: 30px;
   height: 30px;
   border: 7px solid var(--yellow);
@@ -646,8 +672,7 @@
   display: grid;
   place-items: center;
   width: calc(var(--w) - 22px);
-  height: 68px;
-  margin-top: 14px;
+  height: var(--plate);
   overflow: hidden;
   border: 3px solid #ffffff;
   border-radius: 8px;
@@ -703,8 +728,8 @@
 .strip-gap {
   position: absolute;
   z-index: 2;
-  top: 36px;
-  bottom: 10px;
+  top: calc(var(--top) + 32px);
+  bottom: 9px;
   inset-inline-start: calc(12px + var(--w) * var(--gap) - 3px);
   width: 6px;
   border-radius: 3px;
@@ -750,6 +775,9 @@
   display: flex;
   flex: none;
   gap: 2px;
+}
+.theatre-tools [aria-pressed="true"] {
+  background: var(--wash);
 }
 .theatre-room {
   display: grid;
@@ -1078,6 +1106,16 @@
   }
 }
 
+/* On a low screen the picture gets the room. */
+@media (max-height: 800px) and (min-width: 861px) {
+  .strip {
+    --plate: 46px;
+  }
+  .strip li > button {
+    padding-top: 36px;
+  }
+}
+
 /* Phones and narrow windows: the picture stays in view, the settings run below it. */
 @media (max-width: 860px) {
   .work,
@@ -1170,11 +1208,9 @@
   }
   .strip {
     --w: 100px;
+    --plate: 50px;
     order: 5;
     width: 100%;
-  }
-  .strip-plate {
-    height: 50px;
   }
   .panel {
     order: 6;
@@ -1188,10 +1224,6 @@
   }
   .panel-parts {
     padding-inline: 16px;
-  }
-  .stop-tools .button {
-    width: 48px;
-    height: 48px;
   }
   .bar-out {
     position: sticky;

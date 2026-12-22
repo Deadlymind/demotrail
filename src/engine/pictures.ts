@@ -80,11 +80,11 @@ export async function readPicture(file: Blob): Promise<string> {
   }
 }
 
-/** "03 - Send a message.png" becomes "Send a message". */
-export function titleOf(name: string): string {
+/** "03 - Send a message.png" becomes "Send a message". In a list of numbered files, so does "3 Send a message.png". */
+export function titleOf(name: string, numbered = false): string {
   const plain = name
     .replace(/\.[^.]+$/, "")
-    .replace(/^\d+\s*[-_.)]\s*(?=\S)/, "")
+    .replace(numbered ? /^\d{1,3}\s*[-_.)]*\s*(?=\S)/ : /^\d+\s*[-_.)]\s*(?=\S)/, "")
     .replace(/[-_]+/g, " ")
     .trim();
   // A name that a machine gave says nothing about the picture.
@@ -93,7 +93,8 @@ export function titleOf(name: string): string {
 
 export async function readScreens(files: readonly File[]): Promise<Screen[]> {
   const list: Screen[] = [];
-  for (const file of files) list.push(newScreen(await readPicture(file), titleOf(file.name)));
+  const numbered = files.length > 1 && files.every((file) => /^\d{1,3}\D/.test(file.name));
+  for (const file of files) list.push(newScreen(await readPicture(file), titleOf(file.name, numbered)));
   return list;
 }
 

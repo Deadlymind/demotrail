@@ -1,8 +1,9 @@
 "use client";
-import { AppWindow, NotebookText, RectangleHorizontal, Smartphone, X } from "lucide-react";
+import { AppWindow, NotebookText, Smartphone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Player, PlayerState } from "@/engine/player";
+import { playerCss } from "@/engine/player-css";
 import { player } from "@/engine/run";
 import type { Trail } from "@/engine/trail";
 import { locale, t } from "@/i18n";
@@ -110,12 +111,15 @@ export function PlayDialog({ trail, onClose }: { trail: Trail; onClose: () => vo
   const sheet = <Notes trail={trail} state={state} since={since} />;
   return (
     <dialog ref={box} className="theatre" aria-label={t("Tour preview")} onClose={onClose}>
+      <style href="dt-player" precedence="default">
+        {playerCss}
+      </style>
       <header>
         <strong data-user-content="">{tourName(trail)}</strong>
         <div className="theatre-tools">
           <button type="button" className="button bare" aria-pressed={phone} onClick={() => setPhone(!phone)}>
-            {phone ? <RectangleHorizontal size={20} aria-hidden="true" /> : <Smartphone size={20} aria-hidden="true" />}
-            <span>{phone ? t("As on a computer") : t("As on a phone")}</span>
+            <Smartphone size={20} aria-hidden="true" />
+            <span>{t("As on a phone")}</span>
           </button>
           <button type="button" className="button bare" aria-pressed={notes} onClick={() => setNotes(!notes)}>
             <NotebookText size={20} aria-hidden="true" />

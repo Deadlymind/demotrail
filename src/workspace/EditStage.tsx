@@ -47,7 +47,7 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
     if (run.current?.lang === dressed.lang) run.current.player.update(dressed, at);
     else {
       run.current?.player.destroy();
-      run.current = { lang: dressed.lang, player: player(root.current, dressed, playerWords(), { controls: false, line: false, start: at }) };
+      run.current = { lang: dressed.lang, player: player(root.current, dressed, playerWords(), { controls: false, line: false, whole: true, start: at }) };
       setReady(true);
     }
     const stop = dressed.stops[at];

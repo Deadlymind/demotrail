@@ -63,6 +63,8 @@ export type PlayerOptions = {
   /** Arrow keys work everywhere on the page, not only inside the player. */
   keys?: boolean;
   start?: number;
+  /** Always the whole picture, also on a narrow screen. */
+  whole?: boolean;
   onChange?: (state: PlayerState) => void;
 };
 export type Player = {
@@ -131,7 +133,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
     let route = [at];
     let playing = false;
     let ended = false;
-    let whole = false;
+    let whole = options.whole ?? false;
     let frame = 0;
     let timer = 0;
     let width = 0;
@@ -207,7 +209,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       const isEmpty = sign.hasAttribute("data-empty");
       const plan = stage.arrange({ width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: isEmpty ? 0 : sign.offsetWidth, signH: isEmpty ? 0 : sign.offsetHeight, whole });
       const { left, top, w, h, bar: high, edge } = plan;
-      reach.hidden = !plan.cropped;
+      reach.hidden = !plan.cropped || !!options.whole;
       reach.style.top = `${top + h - 52}px`;
       windowBox.style.cssText = `left:${left - edge}px;top:${top - high - edge}px;width:${w + 2 * edge}px;height:${h + high + 2 * edge}px;--dt-bar:${high}px;--dt-edge:${edge}px`;
       return plan;
@@ -290,7 +292,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       layout = arrange();
       shape();
       old.hidden = true;
-      reach.lastElementChild!.textContent = whole ? words.near : words.whole;
+      reach.lastElementChild!.textContent = reach.title = whole ? words.near : words.whole;
       root.toggleAttribute("data-whole", whole);
       paint(stage.passage, null, null);
       wait();

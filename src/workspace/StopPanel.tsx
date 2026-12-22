@@ -105,20 +105,25 @@ export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind;
   return (
     <div className="panel-parts">
       <div className="stop-tools" role="toolbar" aria-label={t("This stop")}>
-        <button type="button" className="button bare icon" title={t("Move screen earlier")} aria-label={t("Move screen earlier")} disabled={at === 0} onClick={() => tour.move(at, at - 1)}>
-          <MoveLeft size={20} aria-hidden="true" className="turns" />
+        <button type="button" title={t("Move screen earlier")} disabled={at === 0} onClick={() => tour.move(at, at - 1)}>
+          <MoveLeft size={21} aria-hidden="true" className="turns" />
+          {t("Earlier")}
         </button>
-        <button type="button" className="button bare icon" title={t("Move screen later")} aria-label={t("Move screen later")} disabled={at === count - 1} onClick={() => tour.move(at, at + 1)}>
-          <MoveRight size={20} aria-hidden="true" className="turns" />
+        <button type="button" title={t("Move screen later")} disabled={at === count - 1} onClick={() => tour.move(at, at + 1)}>
+          <MoveRight size={21} aria-hidden="true" className="turns" />
+          {t("Later")}
         </button>
-        <button type="button" className="button bare icon" title={t("Replace screenshot")} aria-label={t("Replace screenshot")} onClick={() => chooseFiles(pictureTypes, ([file]) => void tour.replacePicture(file))}>
-          <ImageUp size={20} aria-hidden="true" />
+        <button type="button" title={t("Replace screenshot")} onClick={() => chooseFiles(pictureTypes, ([file]) => void tour.replacePicture(file))}>
+          <ImageUp size={21} aria-hidden="true" />
+          {t("Replace")}
         </button>
-        <button type="button" className="button bare icon" title={t("Duplicate screen")} aria-label={t("Duplicate screen")} disabled={count >= limits.screens} onClick={tour.duplicate}>
-          <CopyPlus size={20} aria-hidden="true" />
+        <button type="button" title={t("Duplicate screen")} disabled={count >= limits.screens} onClick={tour.duplicate}>
+          <CopyPlus size={21} aria-hidden="true" />
+          {t("Duplicate")}
         </button>
-        <button type="button" className="button bare icon" title={t("Delete screen")} aria-label={t("Delete screen")} onClick={() => tour.remove()}>
-          <Trash2 size={20} aria-hidden="true" />
+        <button type="button" title={t("Delete screen")} onClick={() => tour.remove()}>
+          <Trash2 size={21} aria-hidden="true" />
+          {t("Delete")}
         </button>
       </div>
 

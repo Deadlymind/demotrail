@@ -20,6 +20,8 @@ const middle = async (target: Locator) => {
   if (!box) throw new Error("not on the page");
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
+/** The switches of a row lie as a clear layer over what people see, so they are asked for by their role. */
+const turn = (page: Page, name: string | RegExp) => page.getByRole("radio", { name }).click();
 /** Red on the left, blue on the right, with a green field in the middle that nobody should see. */
 const secret = (name: string) => png(800, 500, (x, y) => (x > 320 && x < 480 && y > 200 && y < 300 ? [0, 255, 0, 255] : x < 400 ? [220, 30, 30, 255] : [30, 60, 220, 255]), name);
 const exported = async (page: Page) => {
@@ -77,7 +79,8 @@ test("markers are put up, moved, led somewhere and removed", async ({ page }) =>
   await expect.poll(async () => Math.round((await middle(page.locator(markers).nth(1))).x - start.x)).toBe(60);
   await shoot(page, "app-two-markers");
   // It leads to a stop of its own, and "Go there" follows it.
-  await page.getByLabel("Leads to").selectOption({ label: "4. Cover what is private" });
+  const leads = page.getByRole("combobox", { name: /^Leads to/ });
+  await leads.selectOption({ label: "4. Cover what is private" });
   await page.getByRole("button", { name: "Go there" }).click();
   await expect(page.locator(".strip [aria-current]")).toContainText("Cover what is private");
   await page.keyboard.press("PageUp");
@@ -86,7 +89,7 @@ test("markers are put up, moved, led somewhere and removed", async ({ page }) =>
   await expect(page.locator(".strip [aria-current]")).toContainText("Follow the marker");
   // Web addresses are checked before they are taken.
   await page.getByRole("button", { name: /Marker 2/ }).last().click();
-  await page.getByLabel("Leads to").selectOption("web");
+  await leads.selectOption("web");
   await page.getByLabel("Address").fill("not an address");
   await expect(page.getByText("Type a full address")).toBeVisible();
   await page.getByLabel("Address").fill("example.com/help");
@@ -99,7 +102,7 @@ test("markers are put up, moved, led somewhere and removed", async ({ page }) =>
 test("the whole tour travels in one file that needs nothing else", async ({ page }) => {
   await open(page);
   const { name, text } = await exported(page);
-  expect(name).toBe("follow-the-signs.html");
+  expect(name).toBe("Follow the signs.html");
   expect(text).toMatch(/^<!doctype html>/);
   // The notes for the presenter and the number under the cover stay at home.
   expect(text).not.toContain("Wait until somebody asks");
@@ -130,7 +133,7 @@ test("what is covered is not in the file", async ({ page }) => {
   await expect(page.locator(".strip li")).toHaveCount(4);
   await expect(page.locator(".strip-name").first()).toHaveText("first");
   await expect(page.locator(".strip-name").nth(2)).toHaveText("third");
-  await page.getByText("Covers", { exact: true }).first().click();
+  await turn(page, "Covers");
   const picture = page.locator(".cover-picture");
   const box = await picture.boundingBox();
   if (!box) throw new Error("no picture");
@@ -175,7 +178,7 @@ test("the map shows forks and puts right what is broken", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Tours" }).click();
   await page.getByRole("button", { name: /The plant clinic/ }).click();
-  await page.getByText("Map", { exact: true }).click();
+  await turn(page, /^Map/);
   const map = page.locator(".map-view");
   await expect(map.locator(".map-stop")).toHaveCount(9);
   await expect(map).toContainText("ways lead to an end");
@@ -201,12 +204,12 @@ test("closing the tab loses nothing, and forgetting is real", async ({ page }) =
   await open(page, "/editor/?sample");
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Follow the marker");
   await page.getByRole("button", { name: "Tours" }).click();
-  await expect(page.getByText("On this device")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "On this device" })).toBeVisible();
   await shoot(page, "app-tours");
   await page.locator(".shelf").first().getByRole("button", { name: /Follow the signs/ }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Kept for tomorrow");
   await page.locator(".safe").click();
-  await page.getByText("Keep my tours on this device").click();
+  await page.getByRole("switch", { name: /Keep my tours/ }).click();
   await expect(page.locator(".safe")).toContainText("Not saved");
   page.on("dialog", (dialog) => void dialog.accept());
   await page.reload();
@@ -241,10 +244,10 @@ test("a project file brings everything back", async ({ page }) => {
   await open(page);
   await page.getByLabel("Tour title").fill("Plants & friends");
   await page.getByRole("button", { name: "Download", exact: true }).click();
-  await page.getByText("Project file").click();
+  await turn(page, /^Project file/);
   const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Save project" }).click());
   await page.keyboard.press("Escape");
-  expect(name).toMatch(/^plants-friends\.demotrail\.json$/);
+  expect(name).toBe("Plants & friends.demotrail.json");
   await page.getByRole("button", { name: "Tours" }).click();
   await page.getByRole("button", { name: "New tour" }).click();
   await expect(page.getByRole("heading", { name: "Where does your tour begin?" })).toBeVisible();
@@ -260,13 +263,13 @@ test("a project file brings everything back", async ({ page }) => {
 
 test("the look changes as a theme or piece by piece", async ({ page }) => {
   await open(page);
-  await page.locator(".tabs").getByText("Look").click();
+  await turn(page, "Look");
   const stage = page.locator(".edit-player");
   await expect(stage).toHaveAttribute("data-look", "signpost");
-  await page.getByText("Hiking trail").click();
+  await turn(page, "Hiking trail");
   await expect.poll(() => stage.evaluate((element) => element.style.getPropertyValue("--dt-sign"))).toBe("#ffd21f");
   await shoot(page, "app-look");
-  await page.getByText("Subtitles", { exact: true }).click();
+  await turn(page, "Subtitles");
   await expect(stage).toHaveAttribute("data-look", "subtitles");
   await page.getByLabel("Colour of the markers", { exact: true }).fill("#ff0055");
   await expect.poll(() => stage.evaluate((element) => element.style.getPropertyValue("--dt-accent"))).toBe("#ff0055");
@@ -279,10 +282,10 @@ test("the tour becomes a video", async ({ page }) => {
   test.setTimeout(120_000);
   await open(page);
   await page.getByRole("button", { name: "Download", exact: true }).click();
-  await page.getByText("Video", { exact: true }).click();
+  await turn(page, /^Video/);
   await expect(page.locator(".reel canvas")).toBeVisible();
   await expect(page.getByText(/\d seconds/)).toBeVisible();
-  await page.getByText("1280 × 720").click();
+  await turn(page, /1280 × 720/);
   await page.waitForTimeout(600);
   await shoot(page, "app-video");
   await page.getByRole("button", { name: "Make the video" }).click();
@@ -301,7 +304,7 @@ test("the tour becomes a video", async ({ page }) => {
   await page.waitForTimeout(300);
   await shoot(page, "app-video-made");
   const { name, bytes } = await saved(page, () => page.getByRole("button", { name: /^Download, / }).click());
-  expect(name).toMatch(/^follow-the-signs\.(mp4|webm)$/);
+  expect(name).toMatch(/^Follow the signs\.(mp4|webm)$/);
   if (name.endsWith("mp4")) expect(bytes.subarray(4, 8).toString()).toBe("ftyp");
   else expect(bytes.subarray(0, 4).toString("hex")).toBe("1a45dfa3");
   expect(bytes.length).toBeGreaterThan(100_000);
@@ -310,7 +313,7 @@ test("the tour becomes a video", async ({ page }) => {
 test("the code for a website, and one stop as a picture", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Download", exact: true }).click();
-  await page.getByText("Your website").click();
+  await turn(page, /^Your website/);
   await expect(page.getByRole("button", { name: "Copy the code" })).toBeDisabled();
   await page.getByLabel("Address of the HTML file").fill("example.com/tour.html");
   await shoot(page, "app-embed");
@@ -318,12 +321,12 @@ test("the code for a website, and one stop as a picture", async ({ page }) => {
   const code = await page.evaluate(() => navigator.clipboard.readText());
   expect(code).toContain('<iframe src="https://example.com/tour.html" title="Follow the signs"');
   expect(code).toContain("max-width:960px");
-  await page.getByText("Picture", { exact: true }).click();
+  await turn(page, /^Picture/);
   await expect(page.locator(".reel img")).toBeVisible();
   await page.waitForTimeout(300);
   await shoot(page, "app-picture");
   const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Download the picture" }).click());
-  expect(name).toBe("follow-the-signs-1.png");
+  expect(name).toBe("Follow the signs 1.png");
   expect(bytes.subarray(1, 4).toString()).toBe("PNG");
 });
 
@@ -395,10 +398,10 @@ test.describe("on a phone", () => {
     if (!glass) throw new Error("no picture");
     await page.touchscreen.tap(glass.x + 60, glass.y + 60);
     await expect(page.locator(markers)).toHaveCount(2);
-    await page.getByText("Map", { exact: true }).tap();
+    await page.getByRole("radio", { name: /^Map/ }).tap();
     await expect(page.locator(".map-stop")).toHaveCount(5);
     await shoot(page, "app-phone-map");
-    await page.locator(".tabs").getByText("Look").tap();
+    await page.getByRole("radio", { name: "Look" }).tap();
     await page.waitForTimeout(400);
     await shoot(page, "app-phone-look");
     expect(await overflow(page)).toEqual([]);

@@ -81,7 +81,8 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
   return (
     <nav className="strip on-blue" aria-label={t("Stops of this tour")}>
       <div ref={box} className="strip-box">
-        <div className="strip-field" style={{ "--all": screens.length } as CSSProperties}>
+        <div className="strip-field" data-jumps={jumps.length > 0 || undefined} style={{ "--all": screens.length } as CSSProperties}>
+          {jumps.length ? (
           <svg className="strip-jumps" viewBox={`0 0 ${screens.length * 100} 40`} preserveAspectRatio="none" aria-hidden="true">
             {jumps.map(({ from, to }) => {
               const side = to > from ? 1 : -1;
@@ -90,6 +91,7 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
               return <path key={`${from}>${to}`} data-back={to < from || undefined} d={`M${x1} 38C${x1} ${top} ${x2} ${top} ${x2} 38`} />;
             })}
           </svg>
+          ) : null}
           {jumps.map(({ from, to }) => (
             <i key={`${from}>${to}`} className="strip-arrow" aria-hidden="true" style={{ "--to": to, "--side": to > from ? -1 : 1 } as CSSProperties} />
           ))}

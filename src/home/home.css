@@ -140,9 +140,9 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  max-width: 270px;
-  min-height: 56px;
-  margin-top: calc(var(--line-y) - 28px);
+  max-width: 300px;
+  min-height: 60px;
+  margin-top: calc(var(--line-y) - 30px);
   margin-inline-end: 24px;
   padding: 11px 12px 7px 24px;
   border-start-start-radius: 8px;
@@ -162,11 +162,11 @@
   position: absolute;
   z-index: -1;
   top: 50%;
-  inset-inline-end: -19px;
-  width: 40px;
-  height: 40px;
-  margin-top: -20px;
-  border-start-end-radius: 9px;
+  inset-inline-end: -21px;
+  width: 42.4px;
+  height: 42.4px;
+  margin-top: -21.2px;
+  border-start-end-radius: 7px;
   background: inherit;
   transform: rotate(45deg);
 }

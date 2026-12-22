@@ -67,7 +67,8 @@ export const playerCss = `
 
 .dt-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;font-weight:700;white-space:nowrap}
 .dt-reach{position:absolute;inset-inline-end:8px;min-height:44px}
-.dt .dt-reach{padding:0 14px;border-radius:6px;background:#fff;color:#0a1b3d;border:2px solid #0a1b3d;font-size:15px}
+.dt .dt-reach{width:44px;padding:0;border-radius:6px;background:#fff;color:#0a1b3d;border:2px solid #0a1b3d}
+.dt-reach span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dt .dt-main{padding:0 24px;min-height:48px;border-radius:8px;background:var(--dt-accent);color:var(--dt-on-accent);font-weight:900;font-size:18px}
 .dt-goal{position:absolute;inset:0;display:grid;place-items:center;background:#0a1430b8}
 .dt-goal-plate{display:grid;justify-items:center;gap:18px;padding:34px 44px 36px;border-radius:14px;background:var(--dt-sign);color:var(--dt-on-sign);box-shadow:inset 0 0 0 5px var(--dt-sign),inset 0 0 0 8px var(--dt-on-sign);text-align:center}

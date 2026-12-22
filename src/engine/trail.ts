@@ -92,7 +92,7 @@ export const fresh = {
   sign: "#0b4fc4",
   delay: 4,
   zoom: 1.25,
-  dim: 0.3,
+  dim: 0.2,
   pointer: true,
   line: true,
   letters: true,

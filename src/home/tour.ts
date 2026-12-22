@@ -14,7 +14,8 @@ export function homeTrail(): Trail {
     ...trail,
     ground: "sign",
     frame: "None",
-    screens: trail.screens.map((screen, at) => (at === trail.screens.length - 1 ? { ...screen, title: t("Put up your own"), note: t("Click anywhere in this picture. The next stop is up to you.") } : screen)),
+    dim: 0.15,
+    screens: trail.screens.map((screen, at) => (at === trail.screens.length - 1 ? { ...screen, title: t("Put up your own"), note: t("Click anywhere in this picture. The next stop is up to you."), zoom: 1 } : screen)),
   };
 }
 

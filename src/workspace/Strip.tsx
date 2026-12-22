@@ -48,18 +48,25 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     const from = start.current;
-    if (!from || (!drag && Math.abs(event.clientX - from.x) < 8)) return;
+    if (!from) return;
+    // Let go somewhere else before it was a drag: the stop does not stick to the pointer.
+    if (!event.buttons) return drop(false);
+    if (!drag && Math.abs(event.clientX - from.x) < 8) return;
     if (!drag) event.currentTarget.setPointerCapture(event.pointerId);
     dragged.current = true;
     setDrag({ from: from.index, gap: gapAt(event.clientX) });
   };
-  const drop = () => {
-    if (drag) {
+  const drop = (moves: boolean) => {
+    if (drag && moves) {
       const to = drag.gap > drag.from ? drag.gap - 1 : drag.gap;
       if (to !== drag.from) tour.move(drag.from, to);
     }
     start.current = null;
     setDrag(null);
+    // The click that belongs to this drag comes at once, a later one counts again.
+    setTimeout(() => {
+      dragged.current = false;
+    });
   };
   const press = (event: KeyboardEvent, index: number) => {
     const step = { ArrowRight: rtl() ? -1 : 1, ArrowLeft: rtl() ? 1 : -1 }[event.key];
@@ -102,14 +109,11 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
                   type="button"
                   aria-current={index === at ? "step" : undefined}
                   title={nameOf(screen, index)}
-                  onClick={() => {
-                    if (!dragged.current) tour.select(index);
-                    dragged.current = false;
-                  }}
+                  onClick={() => dragged.current || tour.select(index)}
                   onPointerDown={(event) => grab(event, index)}
                   onPointerMove={move}
-                  onPointerUp={drop}
-                  onPointerCancel={drop}
+                  onPointerUp={() => drop(true)}
+                  onPointerCancel={() => drop(false)}
                   onKeyDown={(event) => press(event, index)}
                 >
                   <i className="strip-dot" aria-hidden="true" />

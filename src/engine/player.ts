@@ -170,11 +170,12 @@ export function makePlayer(stage: Stage, ways: Ways) {
     const plate = draw("svg", { class: "dt-plate", "aria-hidden": "true" }, sign);
     const plateShape = draw("path", { class: "dt-plate-shape" }, plate);
     const plateLine = draw("path", { class: "dt-plate-line" }, plate);
-    const text = make("div", "dt-text", sign);
+    const body = make("div", "dt-body", sign);
+    const text = make("div", "dt-text", body);
     text.setAttribute("aria-live", "polite");
     const heading = make("p", "dt-title", text);
     const note = make("p", "dt-note", text);
-    const list = make("div", "dt-directions", sign);
+    const list = make("div", "dt-directions", body);
     const marks = make("div", "dt-marks", scene);
     const pointer = draw("svg", { class: "dt-pointer", viewBox: "0 0 28 32", "aria-hidden": "true" }, scene);
     draw("path", { d: "M3 2.5V25.5L9 20.2L12.8 29L17.6 26.9L13.8 18.3L22 17.6Z" }, pointer);
@@ -203,6 +204,12 @@ export function makePlayer(stage: Stage, ways: Ways) {
       return again < 0 ? further : further.slice(0, again);
     };
 
+    /** Names below the stations where there is room. A line of very many stations is only a line. */
+    const crowd = (track: Element | null | undefined, stations: number) => {
+      track?.toggleAttribute("data-names", width / stations > 118);
+      track?.toggleAttribute("data-many", width / stations < 25);
+    };
+
     let layout: Layout;
 
     /** Measures the sign and puts everything in its place. */
@@ -212,14 +219,24 @@ export function makePlayer(stage: Stage, ways: Ways) {
       const most = stage.signRoom(width, show.look);
       sign.style.maxWidth = `${most}px`;
       sign.style.width = most === width ? `${width}px` : "";
+      // Long texts and long lists scroll on their sign instead of running off the screen.
+      const high = most === width ? height * 0.5 : height - 16;
+      sign.toggleAttribute("data-long", false);
+      const isTall = sign.offsetHeight > high;
+      sign.toggleAttribute("data-long", isTall);
+      sign.style.setProperty("--dt-high", `${high}px`);
+      for (const [name, value] of Object.entries({ tabindex: "0", role: "group", "aria-label": stopName(at) })) {
+        if (isTall) body.setAttribute(name, value);
+        else body.removeAttribute(name);
+      }
       const isEmpty = sign.hasAttribute("data-empty");
       const plan = stage.arrange({ width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: isEmpty ? 0 : sign.offsetWidth, signH: isEmpty ? 0 : sign.offsetHeight, whole });
-      const { left, top, w, h, bar: high, edge } = plan;
+      const { left, top, w, h, bar: over, edge } = plan;
       reach.hidden = !plan.cropped || !!options.whole;
       reach.style.top = `${top + h - 52}px`;
       // On the picture, or beside it when it is too slim to carry a button.
       reach.style.insetInlineEnd = `${Math.max(4, w < 200 ? left - 56 : left + 8)}px`;
-      windowBox.style.cssText = `left:${left - edge}px;top:${top - high - edge}px;width:${w + 2 * edge}px;height:${h + high + 2 * edge}px;--dt-bar:${high}px;--dt-edge:${edge}px`;
+      windowBox.style.cssText = `left:${left - edge}px;top:${top - over - edge}px;width:${w + 2 * edge}px;height:${h + over + 2 * edge}px;--dt-bar:${over}px;--dt-edge:${edge}px`;
       return plan;
     }
 
@@ -415,6 +432,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
         picture.src = stop.src;
       }
       picture.alt = fill(words.picture, { title: stopName(at) });
+      if (moving) body.scrollTop = 0;
       heading.textContent = stop.title;
       heading.hidden = !stop.title;
       note.textContent = stop.note;
@@ -433,7 +451,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
         const track = make("ol", "dt-track");
         track.style.setProperty("--dt-all", String(way.length));
         track.style.setProperty("--dt-at", String(place));
-        track.toggleAttribute("data-names", width / way.length > 118);
+        crowd(track, way.length);
         way.forEach((index, step) => {
           const station = make("button", "dt-station", make("li", step < place ? "dt-been" : "", track));
           station.type = "button";
@@ -549,8 +567,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       if (!w || !h || (w === width && h === height)) return;
       width = w;
       height = h;
-      const names = lineBox?.firstElementChild;
-      names?.toggleAttribute("data-names", width / state().route.length > 118);
+      crowd(lineBox?.firstElementChild, state().route.length);
       if (started) settle();
       else {
         // The first look: the pointer comes in and leads to the first marker.

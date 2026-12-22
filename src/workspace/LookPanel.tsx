@@ -105,7 +105,7 @@ export function LookPanel({ tour }: { tour: Tour }) {
       <div className="part">
         <Range label={t("How close the picture comes")} unit="×" min={1} max={2.5} step={0.05} value={trail.zoom} onChange={(zoom) => tour.look({ zoom: Math.round(zoom * 100) / 100 }, "zoom")} />
         <Range label={t("Darken everything else")} unit="%" min={0} max={80} step={5} value={Math.round(trail.dim * 100)} onChange={(dim) => tour.look({ dim: dim / 100 }, "dim")} />
-        <Toggle label={t("Moving pointer")} note={t("A hand travels to the marker and presses it.")} checked={trail.pointer} onChange={(pointer) => tour.look({ pointer })} />
+        <Toggle label={t("Moving pointer")} note={t("A mouse pointer travels to the marker and presses it.")} checked={trail.pointer} onChange={(pointer) => tour.look({ pointer })} />
         <Toggle label={t("Route above the picture")} note={t("People see how far they are and can jump to any stop.")} checked={trail.line} onChange={(line) => tour.look({ line })} />
       </div>
       <div className="part">

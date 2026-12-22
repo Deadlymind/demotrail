@@ -37,6 +37,18 @@ export async function videoKinds(width = 1280, height = 720): Promise<VideoKind[
   return list;
 }
 
+/** Lets the page breathe. In a tab that nobody sees, timers nearly stand still, but messages do not. */
+function rest(): Promise<void> {
+  const { port1, port2 } = new MessageChannel();
+  return new Promise((done) => {
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(null);
+  });
+}
+
 export type VideoOptions = { kind: VideoKind; onProgress?: (part: number) => void; signal?: AbortSignal };
 
 export async function record(film: Film, { kind, onProgress, signal }: VideoOptions): Promise<Blob> {
@@ -63,6 +75,16 @@ export async function record(film: Film, { kind, onProgress, signal }: VideoOpti
       failure = problem;
     },
   });
+  /** Until the encoder has taken a picture, or a moment later in a browser that does not say so. */
+  const taken = () =>
+    new Promise<void>((done) => {
+      const timer = setTimeout(done, 20);
+      const go = () => {
+        clearTimeout(timer);
+        done();
+      };
+      encoder.addEventListener("dequeue", go, { once: true });
+    });
   try {
     encoder.configure(chosen.config);
     const times = frameTimes(film);
@@ -74,11 +96,11 @@ export async function record(film: Film, { kind, onProgress, signal }: VideoOpti
       const frame = new VideoFrame(board, { timestamp: Math.round(time * 1000) });
       encoder.encode(frame, { keyFrame: key });
       frame.close();
-      // The page stays usable: let it breathe, and let the encoder catch up.
+      // The page stays usable, and the encoder catches up.
       if (encoder.encodeQueueSize > 6 || performance.now() - rested > 24) {
         onProgress?.(index / times.length);
-        do await new Promise((done) => setTimeout(done, 0));
-        while (encoder.encodeQueueSize > 6 && !failure && !signal?.aborted);
+        await rest();
+        while (encoder.encodeQueueSize > 6 && !failure && !signal?.aborted) await taken();
         rested = performance.now();
       }
     }

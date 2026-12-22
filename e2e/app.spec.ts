@@ -534,6 +534,88 @@ test("tall, long and tiny pictures find their place", async ({ page }) => {
   }
 });
 
+test("a stop moves when it is dragged along the line, and only then", async ({ page }) => {
+  await open(page);
+  const names = page.locator(".strip-name");
+  const before = await names.allTextContents();
+  const plate = (index: number) => middle(page.locator(".strip li").nth(index).locator(".strip-plate"));
+  const [first, third, away] = [await plate(0), await plate(2), await middle(page.locator(".edit-stage"))];
+  // Pressed, left and let go somewhere else: nothing sticks to the pointer.
+  await page.mouse.move(first.x, first.y);
+  await page.mouse.down();
+  await page.mouse.move(away.x, away.y);
+  await page.mouse.up();
+  await page.mouse.move(third.x, third.y, { steps: 6 });
+  await page.mouse.move(first.x, first.y, { steps: 6 });
+  await expect(page.locator(".strip [data-dragged]")).toHaveCount(0);
+  expect(await names.allTextContents()).toEqual(before);
+  await expect(page.locator(markers)).toHaveCount(1);
+  await page.mouse.down();
+  await page.mouse.move(third.x + 12, third.y, { steps: 8 });
+  await expect(page.locator(".strip [data-dragged]")).toHaveCount(1);
+  await shoot(page, "app-strip-drag");
+  await page.mouse.up();
+  await expect(names.nth(2)).toHaveText(before[0]);
+  await expect(names.first()).toHaveText(before[1]);
+  // The next click counts again.
+  await page.locator(".strip li button").nth(3).click();
+  await expect(page.locator(".strip [aria-current]")).toContainText(before[3]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(names.first()).toHaveText(before[0]);
+});
+
+test("a long text, twelve choices and forty stops stay usable", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  for (let count = 0; count < 11; count += 1) await page.locator("body").press("n");
+  await expect(page.locator(markers)).toHaveCount(12);
+  await page.getByLabel("Text", { exact: true }).fill("Water the basil, then look at the leaves. ".repeat(30));
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const player = page.getByRole("dialog");
+  const staysInside = async () => {
+    await page.waitForTimeout(1300);
+    const [stage, sign] = [await player.locator(".dt-stage").boundingBox(), await player.locator(".dt-sign").boundingBox()];
+    if (!stage || !sign) throw new Error("no sign");
+    expect(sign.y).toBeGreaterThanOrEqual(stage.y - 1);
+    expect(sign.y + sign.height, "the sign ends above the lower edge").toBeLessThanOrEqual(stage.y + stage.height + 1);
+  };
+  await staysInside();
+  await shoot(page, "app-long-sign");
+  await sound(page, "a sign that scrolls");
+  await player.getByRole("button", { name: "As on a phone" }).click();
+  await staysInside();
+  await shoot(page, "app-long-sign-phone");
+  // Even the last choice can be reached.
+  await player.locator(".dt-direction").last().click();
+  await expect(player.locator(".dt-title").first()).toHaveText("The pointer leads");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await turn(page, /^Video/);
+  await expect(page.getByRole("slider", { name: "Moment" })).toBeEnabled();
+  await page.waitForTimeout(300);
+  await shoot(page, "app-long-sign-film");
+
+  await page.goto("/editor/?new");
+  await expect(page.getByRole("button", { name: "Choose screenshots" })).toBeVisible();
+  const stop = (number: number) => png(320, 200, (x, y) => (y < 30 ? [11, 79, 196, 255] : (x + y + number * 40) % 160 < 40 ? [255, 196, 0, 255] : [238, 243, 252, 255]), `${number + 1} step ${number + 1}.png`);
+  await page.locator("input[type=file]").setInputFiles(Array.from({ length: 40 }, (_, number) => stop(number)));
+  await expect(page.locator(".strip li")).toHaveCount(41, { timeout: 20_000 });
+  await settle(page);
+  await shoot(page, "app-many");
+  await turn(page, /^Map/);
+  await settle(page);
+  await shoot(page, "app-many-map");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForTimeout(1300);
+  await shoot(page, "app-many-play");
+  await player.getByRole("button", { name: "As on a phone" }).click();
+  await page.waitForTimeout(500);
+  await player.getByRole("button", { name: "step 30", exact: true }).click();
+  await expect(player.locator(".dt-count")).toHaveText("30 of 40");
+  await page.waitForTimeout(1300);
+  await shoot(page, "app-many-phone");
+});
+
 test("other languages and the end of the road", async ({ page }) => {
   await page.setViewportSize(sizes.desktop);
   await page.goto("/editor/?lang=ar");
@@ -547,6 +629,15 @@ test("other languages and the end of the road", async ({ page }) => {
   await page.locator(".bar-out .main").click();
   await settle(page, 600);
   await shoot(page, "app-ar-download");
+  await page.goto("/");
+  await expect(page.locator(".hero .dt-mark").first()).toBeVisible();
+  await settle(page, 1300);
+  await shoot(page, "app-ar-home");
+  for (const part of ["fork", "private", "places"]) {
+    await page.locator(`.${part}`).evaluate((section) => section.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.waitForTimeout(700);
+    await shoot(page, `app-ar-${part}`);
+  }
   await page.setViewportSize(sizes.phone);
   await page.goto("/editor/?lang=de");
   await expect(page.locator(".edit-stage[data-ready]")).toBeVisible();

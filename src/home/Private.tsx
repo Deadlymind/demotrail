@@ -20,7 +20,10 @@ export function Private() {
   const turn = <T extends { x: number; w: number }>(place: T): T => (flip ? { ...place, x: 100 - place.x - place.w } : place);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the words in the picture change with the language
   const src = useMemo(() => thirstyPictures.sitter(), [lang]);
-  const [cover, setCover] = useState<Cover>(() => ({ ...resting, kind: "solid" }));
+  const [put, setPut] = useState<Cover | null>(null);
+  const [kind, setKind] = useState<CoverKind>("solid");
+  // Until somebody takes it, the cover waits beside the number, whichever way the picture is written.
+  const cover = useMemo<Cover>(() => ({ ...(put ?? (flip ? { ...resting, x: 100 - resting.x - resting.w } : resting)), kind }), [put, flip, kind]);
   const [file, setFile] = useState("");
 
   // The glass shows the picture as it is written into a file, not a drawing of it.
@@ -45,17 +48,17 @@ export function Private() {
       <div className="private-picture" data-picture="" data-preview="">
         {/* biome-ignore lint/performance/noImgElement: drawn in code, there is nothing to optimise */}
         <img src={src} alt={t("A page of the sample app with a phone number on it")} width={1200} height={750} draggable={false} />
-        <CoverBox cover={cover} src={src} label={t("Cover. Move it with the arrow keys, or hold Shift to change its size.")} selected onChange={setCover} />
+        <CoverBox cover={cover} src={src} label={t("Cover. Move it with the arrow keys, or hold Shift to change its size.")} selected onChange={setPut} />
       </div>
       <div className="private-text">
         <h2 id="private-title">{t("Cover what is nobody's business")}</h2>
         <p>{t("Drag the cover over the phone number. It becomes part of the picture before the tour leaves your device, so there is nothing underneath for anyone to find.")}</p>
         <fieldset className="choice">
           <legend>{t("Kind of cover")}</legend>
-          {coverKinds.map((kind) => (
-            <label key={kind}>
-              <input type="radio" name="home-cover" checked={cover.kind === kind} onChange={() => setCover({ ...cover, kind })} />
-              <span>{names[kind]}</span>
+          {coverKinds.map((one) => (
+            <label key={one}>
+              <input type="radio" name="home-cover" checked={one === kind} onChange={() => setKind(one)} />
+              <span>{names[one]}</span>
             </label>
           ))}
         </fieldset>

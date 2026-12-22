@@ -1,6 +1,7 @@
 import { loadImage } from "./pictures";
 import type { Show, Stop } from "./player";
 import { arrange, between, depart, ink, isAlike, isLong, type Layout, moment, outline, pace, passage, signRoom, travel, type View } from "./stage";
+import { clamp } from "./trail";
 import { ahead } from "./ways";
 
 // The tour as a film: the main way, drawn on a canvas with the geometry of the
@@ -34,7 +35,7 @@ const pressing = 320;
 
 type Row = { text: string; width: number };
 type Words = { rows: Row[]; size: number; weight: number; leading: number };
-type Scene = { stop: Stop; image: HTMLImageElement; layout: Layout; title: Words; note: Words; directions: { badge: string; words: Words; height: number }[]; from: number; to: number };
+type Scene = { stop: Stop; image: HTMLImageElement; layout: Layout; fit: number; title: Words; note: Words; directions: { badge: string; words: Words; height: number }[]; from: number; to: number };
 
 /** Breaks a text into lines. Scripts without spaces may break anywhere. */
 export function wrap(text: string, most: number, measure: (text: string) => number): string[] {
@@ -106,7 +107,14 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     const signH = isEmpty ? 0 : pad.top + tall(title) + (title.rows.length && note.rows.length ? type.gap * unit : 0) + tall(note) + (listH ? listH + 4 * unit : 0) + pad.bottom;
     const widest = Math.max(0, ...title.rows.map((row) => row.width), ...note.rows.map((row) => row.width), ...directions.flatMap((row) => row.words.rows.map((one) => one.width + 45 * unit)));
     const signW = isEmpty ? 0 : room === width ? width - 24 * unit : Math.max(150 * unit, Math.min(room, widest + 2 * pad.x));
-    const layout = arrange({ width: room === width ? width - 24 * unit : width, height: stageH, stop, look: show.look, frame: show.frame, zoom: stop.zoom ?? show.zoom, signW, signH, unit });
+    // Nobody can scroll in a film: a sign that is too high for the picture is drawn smaller.
+    const fit = Math.min(1, (room === width ? stageH * 0.5 : stageH - 16 * unit) / Math.max(1, signH));
+    const layout = arrange({ width: room === width ? width - 24 * unit : width, height: stageH, stop, look: show.look, frame: show.frame, zoom: stop.zoom ?? show.zoom, signW: signW * fit, signH: signH * fit, unit });
+    if (room === width && layout.stand) {
+      const spare = (signW - signW * fit) / 2;
+      layout.stand.left += spare;
+      layout.stand.tip = clamp(layout.stand.tip - spare, 24 * unit, signW * fit - 24 * unit);
+    }
     if (room === width) {
       // A tall film has the edge of a phone: everything keeps a little distance from it.
       const shift = 12 * unit;
@@ -118,7 +126,7 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     const stay = pace(`${stop.title} ${stop.note} ${several ? stop.spots.map((spot) => spot.label).join(" ") : ""}`, show.delay) * 1000;
     const from = clock;
     clock += passage + stay;
-    return { stop, image: images[index], layout, title, note, directions, from, to: clock };
+    return { stop, image: images[index], layout, fit, title, note, directions, from, to: clock };
   });
 
   const paper = show.ground === "sign" ? show.sign : show.ground === "dark" ? "#0a1430" : "#eef3fc";
@@ -176,8 +184,11 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     pen.lineTo(place(way.length - 1), y);
     pen.stroke();
     way.forEach((_, at) => {
-      disc(pen, place(at), y, 10 * unit, rail);
-      if (at > index) disc(pen, place(at), y, 5 * unit, paper);
+      // A line of very many stations is only a line.
+      if (step >= 25 * unit) {
+        disc(pen, place(at), y, 10 * unit, rail);
+        if (at > index) disc(pen, place(at), y, 5 * unit, paper);
+      }
       write(pen, { ...stations[at], weight: at === index ? 900 : 700 }, place(at), y + 22 * unit, "center", onPaper);
     });
     const from = place(Math.max(0, index - 1));
@@ -206,7 +217,9 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
       pen.stroke();
     }
     pen.translate(x, y);
-    const { shape, line } = outline(show.look, side, signW, signH, tip, unit);
+    pen.scale(scene.fit, scene.fit);
+    const [wide, high] = [signW / scene.fit, signH / scene.fit];
+    const { shape, line } = outline(show.look, side, wide, high, tip / scene.fit, unit);
     pen.fillStyle = isCallout ? "#ffffff" : plate;
     if (isCallout) {
       pen.shadowColor = "#0a1b3d59";
@@ -217,7 +230,7 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     pen.shadowColor = "transparent";
     if (isCallout) {
       pen.fillStyle = show.accent;
-      pen.fillRect(0, 0, signW, 7 * unit);
+      pen.fillRect(0, 0, wide, 7 * unit);
     }
     if (line) {
       pen.strokeStyle = onSign;
@@ -225,14 +238,14 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
       pen.stroke(new Path2D(line));
     }
     const centred = show.look === "subtitles";
-    const start = centred ? signW / 2 : show.right ? signW - pad.x : pad.x;
+    const start = centred ? wide / 2 : show.right ? wide - pad.x : pad.x;
     const align = centred ? "center" : "start";
     let below = write(pen, scene.title, start, pad.top, align, onSign);
     if (scene.title.rows.length && scene.note.rows.length) below += type.gap * unit;
     below = write(pen, scene.note, start, below, align, onSign);
     if (scene.directions.length) below += (scene.title.rows.length || scene.note.rows.length ? 8 : 0) * unit;
     for (const row of scene.directions) {
-      const edge = show.right ? signW - pad.x : pad.x;
+      const edge = show.right ? wide - pad.x : pad.x;
       const inward = show.right ? -1 : 1;
       badge(pen, edge + inward * 15 * unit, below + row.height / 2, 17 * unit, row.badge);
       if (!row.badge) {
@@ -345,7 +358,8 @@ export async function makeFilm(show: Show, { width, height, font }: FilmOptions)
     const target = layout.points[0];
     drawSign(pen, scene, part.sign, target);
     live.forEach(({ x, y }, pin) => {
-      if (!part.mark) return;
+      const isInside = x > left - 2 && x < left + w + 2 && y > top - 2 && y < top + h + 2;
+      if (!part.mark || !isInside) return;
       const size = (0.4 + 0.6 * part.mark) * unit;
       pen.globalAlpha = part.mark;
       if (press && !pin) {

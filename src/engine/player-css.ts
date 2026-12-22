@@ -45,15 +45,18 @@ export const playerCss = `
 .dt-plate{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:var(--dt-sign)}
 .dt-plate-line{fill:none;stroke:var(--dt-on-sign);stroke-width:2.5}
 .dt-text,.dt-directions{position:relative}
+.dt-sign[data-long] .dt-body{position:relative;max-height:calc(var(--dt-high) - 44px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:currentColor transparent}
 .dt-title{font-size:23px;font-weight:900;line-height:1.12;letter-spacing:-.005em;text-wrap:balance;overflow-wrap:anywhere}
 .dt-note{white-space:pre-line;text-wrap:pretty;overflow-wrap:anywhere}
 .dt-title+.dt-note{margin-top:8px}
 .dt-directions{display:grid;justify-items:start;gap:2px;margin:12px -8px -6px}
 .dt-text:not(:has(>:not([hidden])))+.dt-directions{margin-top:-6px}
+.dt-sign[data-long] .dt-directions{margin:12px 0 0}
 .dt-direction{display:flex;align-items:center;gap:11px;min-height:44px;padding:5px 14px 5px 6px;border-radius:99px;font-weight:700;line-height:1.2;text-align:start;overflow-wrap:anywhere}
 .dt[dir=rtl] .dt-direction{padding:5px 6px 5px 14px}
 .dt-direction:hover{background:color-mix(in srgb,var(--dt-on-sign) 16%,transparent)}
 .dt .dt-sign :focus-visible{outline-color:var(--dt-on-sign);border-radius:99px}
+.dt .dt-sign .dt-body:focus-visible{border-radius:4px}
 .dt[data-look=callout] .dt-sign{padding:20px 20px 16px;color:#0a1b3d;border-top:7px solid var(--dt-accent)}
 .dt[data-look=callout] .dt-plate{fill:#fff;filter:drop-shadow(0 0 0 #0a1b3d) drop-shadow(0 6px 16px #0a1b3d47)}
 .dt[data-look=callout] .dt-sign :focus-visible{outline-color:#0a1b3d}
@@ -92,10 +95,11 @@ export const playerCss = `
 .dt-track{position:relative;display:grid;grid-template-columns:repeat(var(--dt-all),minmax(0,1fr))}
 .dt-track::before{content:"";position:absolute;top:18px;inset-inline:calc(50% / var(--dt-all));height:8px;border-radius:4px;background:var(--dt-rail)}
 .dt-station{position:relative;display:grid!important;justify-items:center;width:100%;min-height:44px;font-size:15px;line-height:1.2;text-align:center}
-.dt-station i{display:grid;width:44px;height:44px;place-items:center}
+.dt-station i{display:grid;width:44px;height:44px;place-items:center;pointer-events:none}
 .dt-station i::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--dt-paper);border:5px solid var(--dt-rail);transition:transform .15s}
 .dt-been .dt-station i::before{background:var(--dt-rail)}
 .dt-station:hover i::before{transform:scale(1.25)}
+.dt-track[data-many] .dt-station:not(:hover) i::before{opacity:0}
 .dt-station span{display:none;padding:0 6px;font-weight:700;overflow-wrap:anywhere}
 .dt-track[data-names] .dt-station span{display:block}
 .dt-station[aria-current] span{font-weight:900}

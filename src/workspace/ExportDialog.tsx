@@ -276,21 +276,24 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
   const { trail } = tour;
   const [at, setAt] = useState(tour.at);
   const [dressed, setDressed] = useState(true);
-  const [still, setStill] = useState<{ url: string; blob: Blob; w: number; h: number } | null>(null);
+  const [made, setMade] = useState<{ of: string; url: string; blob: Blob; w: number; h: number } | null>(null);
+  const of = `${at} ${dressed}`;
   useEffect(() => {
     let active = true;
     const make = async () => {
       if (!show?.stops[at]) return;
       const board = await stillOf(show, at, dressed);
       const blob = await new Promise<Blob | null>((done) => board.toBlob(done, "image/png"));
-      if (active && blob) setStill({ url: URL.createObjectURL(blob), blob, w: board.width, h: board.height });
+      if (active && blob) setMade({ of, url: URL.createObjectURL(blob), blob, w: board.width, h: board.height });
     };
     make().catch((problem) => active && toast.error(explain(problem)));
     return () => {
       active = false;
     };
-  }, [show, at, dressed]);
-  const url = still?.url ?? "";
+  }, [show, at, dressed, of]);
+  // The last picture stays until the next one is ready, but it is not given away under the new name.
+  const still = made?.of === of ? made : null;
+  const url = made?.url ?? "";
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   const name = fileName(`${tourName(trail)} ${at + 1}`, "png");
   return (
@@ -298,7 +301,7 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
       <p>{t("One stop as a picture, for a manual or a message. Covers are painted over here too.")}</p>
       <div className="reel" data-shape="still">
         {/* biome-ignore lint/performance/noImgElement: made in this tab a moment ago */}
-        {still ? <img src={still.url} alt={t("Picture of the stop")} width={still.w} height={still.h} /> : null}
+        {made ? <img src={made.url} alt={t("Picture of the stop")} width={made.w} height={made.h} /> : null}
       </div>
       <label className="labelled">
         <span>{t("Stop")}</span>

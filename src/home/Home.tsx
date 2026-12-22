@@ -1,6 +1,6 @@
 "use client";
 import { ImagePlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { readScreens } from "@/engine/pictures";
 import { t } from "@/i18n";
 import { toast, useIntake, writeKey } from "@/kit";
@@ -18,6 +18,12 @@ export function Home() {
   useLocale();
   const [own, setOwn] = useState<Own | null>(null);
   const [busy, setBusy] = useState(false);
+  // Whoever comes back from the editor finds the page as it was left, and can choose again.
+  useEffect(() => {
+    const back = () => setBusy(false);
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
   const { pick, field } = useIntake({
     accept: ".png,.jpg,.jpeg,.webp,.avif,.gif,.bmp",
     multiple: true,

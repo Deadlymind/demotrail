@@ -57,7 +57,7 @@ export function sampleImage(i: number, lang: string, marker = false) {
  ${text(t("Ascent"), 898, 430, 145, 19)}
  <rect x="623" y="480" width="390" height="73" rx="37" fill="#1a503d"/>
  <g fill="white">${text(t(["Explore trail", "Save route", "Back to trails"][i]), 656, 526, 252, 26, true)}</g>
- ${marker ? '<circle cx="950" cy="516" r="25" fill="#6651df" opacity=".4"/><circle cx="950" cy="516" r="16" fill="#6651df" stroke="white" stroke-width="2"/><text x="950" y="522" text-anchor="middle" fill="white" font-size="17">1</text>' : ""}
+ ${marker ? `<circle cx="950" cy="516" r="25" fill="#6651df" opacity=".4"/><circle cx="950" cy="516" r="16" fill="#6651df" stroke="white" stroke-width="2"/><text x="950" y="522" text-anchor="middle" fill="white" font-size="17">${new Intl.NumberFormat(lang).format(1)}</text>` : ""}
  </g></svg>`;
   return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(image)));
 }

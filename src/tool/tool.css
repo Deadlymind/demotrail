@@ -290,7 +290,7 @@
 }
 .demotrail .dt-bottom {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 122px 52px 135px repeat(4, auto);
+  grid-template-columns: minmax(0, 1fr) 122px 70px 135px repeat(4, auto);
   padding: 14px 16px;
   align-items: end;
 }
@@ -371,7 +371,7 @@
 }
 @media (min-width: 1091px) {
   html:not([lang="en"]) .demotrail .dt-bottom {
-    grid-template-columns: minmax(170px, 2fr) minmax(144px, 1fr) 90px minmax(150px, 1fr);
+    grid-template-columns: minmax(170px, 2fr) minmax(144px, 1fr) 136px minmax(150px, 1fr);
   }
 }
 @media (max-width: 1000px) {

@@ -221,7 +221,7 @@ export default function DemoTrail() {
     try {
       if (saved) {
         if (files[0].size > 80 * 1024 * 1024)
-          throw new TrailError("Choose a project under 80 MB.");
+          throw new TrailError("Choose a project file up to 80 MB.");
         const source = await files[0].text();
         let parsed: unknown;
         try {
@@ -358,7 +358,7 @@ export default function DemoTrail() {
               onClick={() => upload.current?.click()}
               disabled={busy}
             >
-              <Plus /> {sample ? "Use my own" : "Add more"}
+              <Plus /> {sample ? "Use my images" : "Add more"}
             </button>
           </div>
         </section>
@@ -522,7 +522,7 @@ export default function DemoTrail() {
                       value={spot.target}
                       onChange={(e) => update({ target: e.target.value })}
                     >
-                      <option value="">Next screen · wrap at end</option>
+                      <option value="">Next screen (loop)</option>
                       {screens.map((s, i) => (
                         <option translate="no" key={s.id} value={s.id}>
                           {count.format(i + 1)}. {s.title}
@@ -593,7 +593,7 @@ export default function DemoTrail() {
           </select>
         </label>
         <label>
-          Dots
+          Dot color
           <input
             type="color"
             value={trail.accent}
@@ -605,7 +605,7 @@ export default function DemoTrail() {
           <select className="field" value={trail.delay ?? 4} onChange={e => change({ delay: Number(e.target.value) })}>
             {Array.from({ length: 14 }, (_, i) => (
               <option translate="no" value={i + 2} key={i + 2}>
-                {plural(i + 2, "{count} second", "{count} seconds")}
+                {plural(i + 2, "{count} second", "{count} seconds").replace(String(i + 2), count.format(i + 2))}
               </option>
             ))}
           </select>
@@ -667,7 +667,7 @@ export default function DemoTrail() {
         {draft.available && <button type="button" className="btn" disabled={busy} onClick={draft.clear}>Clear draft</button>}
       </div>
       <p className="muted" translate="no">
-        {sample ? t("Adding your first images replaces this sample.") + " " : ""}
+        {sample ? t("Your first images will replace this sample.") + " " : ""}
         {t("Paste or drop PNG, JPG or WebP files anywhere. Exports include every screenshot. Review sensitive information before sharing.")}
       </p>
       <dialog aria-label="Tour preview" ref={dialog} onClose={() => show(false)}>

@@ -187,7 +187,7 @@ const previewScript = `
 export function generate(input: Trail, preview = false) {
   const t = validate(input);
   const labels = {
-    play: translate("Auto play"),
+    play: translate("Autoplay"),
     pause: translate("Pause"),
     next: translate("Next →"),
     replay: translate("Replay"),

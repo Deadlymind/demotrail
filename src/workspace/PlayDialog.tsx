@@ -34,7 +34,9 @@ function Notes({ trail, state, since }: { trail: Trail; state: PlayerState | nul
         <time>{`${two.format(Math.floor(seconds / 60))}:${two.format(seconds % 60)}`}</time>
         <span>{state ? t("Stop {at} of {all}", { at: state.place + 1, all: state.route.length }) : null}</span>
       </p>
-      <h3 data-user-content="">{nameOf(screen, at)}</h3>
+      <h3 data-user-content="" dir={dirOf(nameOf(screen, at))}>
+        {nameOf(screen, at)}
+      </h3>
       {screen?.talk ? (
         <p className="notes-talk" data-user-content="" dir={dirOf(screen.talk)}>
           {screen.talk}
@@ -117,7 +119,9 @@ export function PlayDialog({ trail, onClose }: { trail: Trail; onClose: () => vo
         {playerCss}
       </style>
       <header>
-        <strong data-user-content="">{tourName(trail)}</strong>
+        <strong data-user-content="" dir={dirOf(tourName(trail))}>
+          {tourName(trail)}
+        </strong>
         <div className="theatre-tools">
           <button type="button" className="button bare" aria-pressed={phone} onClick={() => setPhone(!phone)}>
             <Smartphone size={20} aria-hidden="true" />

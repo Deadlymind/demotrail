@@ -163,7 +163,9 @@ export function StopPanel({ tour, kind, onKind, words }: { tour: Tour; kind: Cov
                   <button type="button" className="pin-head" aria-expanded={isOpen} onClick={() => tour.select(at, { pin: isOpen ? -1 : index })}>
                     <b aria-hidden="true">{spots.length > 1 ? index + 1 : <Crosshair size={17} strokeWidth={2.8} />}</b>
                     <span className="unseen">{t("Marker {number}", { number: index + 1 })}</span>
-                    <span data-user-content="">{spot.label || where}</span>
+                    <span data-user-content="" dir={dirOf(spot.label || where)}>
+                      {spot.label || where}
+                    </span>
                   </button>
                   {isOpen ? (
                     <div className="pin-body">

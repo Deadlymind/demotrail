@@ -6,6 +6,7 @@ import { clinicTrail } from "@/samples/clinic";
 import { thirstyTrail } from "@/samples/thirsty";
 import { chooseFiles } from "@/ui/choose";
 import { Dialog } from "@/ui/Dialog";
+import { dirOf } from "@/ui/direction";
 import { when } from "@/ui/when";
 import { useLocale } from "@/use-locale";
 import { saveProject } from "./ExportDialog";
@@ -76,7 +77,9 @@ export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void
                 {/* biome-ignore lint/performance/noImgElement: a small picture kept on this device */}
                 {picture ? <img src={picture} alt="" /> : <i aria-hidden="true" />}
                 <span>
-                  <b data-user-content="">{title || t("My tour")}</b>
+                  <b data-user-content="" dir={dirOf(title || t("My tour"))}>
+                    {title || t("My tour")}
+                  </b>
                   <small>{stops(count)}</small>
                   <small>{when(at, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small>
                 </span>

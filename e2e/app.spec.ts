@@ -1178,6 +1178,7 @@ test("a sign reads the way its words do", async ({ page }) => {
   const sign = page.locator(".edit-player .dt-body");
   await expect(sign).toHaveAttribute("dir", "ltr");
   await expect(page.locator("#stop-note")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator(".panel").getByText("The red one.")).toHaveAttribute("dir", "ltr");
   const choice = sign.locator(".dt-direction").first();
   expect((await middle(choice.locator(".dt-disc"))).x).toBeLessThan((await middle(choice.locator(".dt-disc + span"))).x);
   await settle(page, 600);
@@ -1191,6 +1192,15 @@ test("a sign reads the way its words do", async ({ page }) => {
   await settle(page, 700);
   await expect(page.locator("#sign-note")).toHaveAttribute("dir", "ltr");
   await shoot(page, "app-ar-english-phone");
+  // To a new tour and back: in the list, too, the name stands where names begin.
+  await page.locator(".bar-tour > .icon").click();
+  await page.locator(".tours .button.main").click();
+  await expect(page.locator(".tour-name")).toHaveValue("");
+  await page.locator(".bar-tour > .icon").click();
+  await settle(page, 500);
+  await shoot(page, "app-ar-tours");
+  await page.locator(".shelf-open").first().click();
+  await expect(page.locator(".tour-name")).toHaveValue("Ivy");
   // The other way round: Arabic words on a page in English, although a Latin name comes first.
   await page.setViewportSize(sizes.desktop);
   await open(page, "/editor/?lang=en");
@@ -1207,7 +1217,8 @@ test("a sign reads the way its words do", async ({ page }) => {
   await expect(reader.locator(".dt-body")).toHaveAttribute("dir", "rtl");
   await reader.waitForTimeout(1300);
   await shoot(reader, "app-exported-arabic");
-  expect([problems, asked]).toEqual([[], []]);
+  expect(problems).toEqual([]);
+  expect(asked).toEqual(["https://reader.example/tour.html"]);
 });
 
 test("other languages and the end of the road", async ({ page }) => {

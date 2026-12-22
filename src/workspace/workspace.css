@@ -44,11 +44,15 @@
   background: none;
   font-size: 20px;
   font-weight: 900;
-  text-align: left;
   text-overflow: ellipsis;
 }
-/* It has no frame of its own, so it stands beside the folder, whichever way its words run. */
-[dir="rtl"] .tour-name {
+/* A name stands where names begin on this page, whichever way its words run. */
+.tour-name,
+.shelf-open b,
+.notes h3 {
+  text-align: left;
+}
+[dir="rtl"] :is(.tour-name, .shelf-open b, .notes h3) {
   text-align: right;
 }
 .tour-name:hover {

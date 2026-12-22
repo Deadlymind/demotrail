@@ -934,8 +934,14 @@ test("on a phone the header holds the name, language, theme, menu and Loadout", 
       if (width === 360) {
         expect(await overflow(page)).toEqual([]);
         await page.locator(".menu-button").click();
+        const links = page.locator(".menu li a");
+        await expect(links).toHaveCount(4);
+        for (const link of await links.all()) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expect(links.last()).toHaveAttribute("aria-current", "page");
         await settle(page, 300);
         await shoot(page, `app-small-menu-${lang}`);
+        await links.nth(2).click();
+        await expect(page).toHaveURL(/\/guide\//);
       }
     }
   }

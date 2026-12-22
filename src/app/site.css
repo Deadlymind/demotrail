@@ -29,21 +29,23 @@
 .home-link span {
   padding-top: 5px;
 }
-.top nav {
+/* Only the row itself: the menu for phones lies in the header as well. */
+.top > nav {
   display: flex;
   gap: 2px;
 }
-.top nav a {
+.top > nav a:any-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 5px 13px 0;
   color: var(--ink);
+  font-size: 17px;
   font-weight: 700;
   text-decoration: none;
   position: relative;
 }
-.top nav a::after {
+.top > nav a::after {
   content: "";
   position: absolute;
   inset-inline: 13px;
@@ -54,10 +56,10 @@
   transform: scaleX(0);
   transition: transform 0.15s;
 }
-.top nav a:hover::after {
+.top > nav a:hover::after {
   transform: scaleX(1);
 }
-.top nav a[aria-current]::after {
+.top > nav a[aria-current]::after {
   background: var(--yellow);
   transform: scaleX(1);
 }
@@ -119,11 +121,12 @@
   position: relative;
   margin: 26px 0 30px;
 }
-.menu li a {
+.menu li a:any-link {
   display: flex;
   align-items: center;
   gap: 20px;
   min-height: 66px;
+  padding: 0;
   color: #ffffff;
   font-size: 28px;
   font-weight: 900;
@@ -201,7 +204,7 @@
     padding-block: 6px;
     padding-inline: 14px 8px;
   }
-  .top nav {
+  .top > nav {
     display: none;
   }
   .top .menu-button {

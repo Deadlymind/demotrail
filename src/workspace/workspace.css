@@ -81,6 +81,7 @@
   white-space: nowrap;
 }
 .modes span > svg {
+  flex: none;
   margin-top: -3px;
 }
 /* Without a picture there is nothing to switch. */
@@ -1439,7 +1440,7 @@ html:has(.export[open]) {
   .modes {
     order: 3;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, auto);
     width: 100%;
     margin: 4px 14px 10px;
   }

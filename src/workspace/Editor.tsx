@@ -257,7 +257,7 @@ export function Editor() {
           <button type="button" className="button bare icon" aria-label={t("Tours")} title={t("Tours")} disabled={!tour.open} onClick={() => setOpen("tours")}>
             <FolderOpen size={22} aria-hidden="true" />
           </button>
-          <input className="field tour-name" aria-label={t("Tour title")} data-user-content="" value={trail.title} maxLength={limits.title} placeholder={t("My tour")} disabled={!tour.open} onChange={(event) => tour.look({ title: event.currentTarget.value }, "name")} />
+          <input className="field tour-name" aria-label={t("Tour title")} data-user-content="" dir={trail.title ? "auto" : undefined} value={trail.title} maxLength={limits.title} placeholder={t("My tour")} disabled={!tour.open} onChange={(event) => tour.look({ title: event.currentTarget.value }, "name")} />
           {ready ? <Safe tour={tour} /> : null}
         </div>
         <fieldset className="choice modes" disabled={!ready}>

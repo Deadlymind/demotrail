@@ -1,10 +1,15 @@
 "use client";
 import { Check, TriangleAlert } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MapSizes, planMap } from "@/engine/map";
 import { addSpot, setSpot, theEnd } from "@/engine/trail";
-import { type Finding, goal, type Survey, type Track } from "@/engine/ways";
+import { chart, type Finding, goal, type Survey, type Track } from "@/engine/ways";
 import { plural, t } from "@/i18n";
-import { lineKey, nameOf, RouteMap } from "@/ui/RouteMap";
+import { lineKey, nameOf, RouteMap, roomy } from "@/ui/RouteMap";
 import type { Tour } from "./useTour";
+
+/** The scales of the map. The largest one that shows everything is taken. */
+const scales: readonly MapSizes[] = [roomy, { column: 164, lane: 134, slim: 40, plateW: 108, plateH: 72, edge: 32, apart: 12, round: 16 }, { column: 140, lane: 112, slim: 34, plateW: 90, plateH: 58, edge: 28, apart: 12, round: 14 }];
 
 /** What a finding means, and the change that puts it right. */
 function useAdvice(tour: Tour) {
@@ -43,15 +48,32 @@ export function MapView({ tour, found, onOpen }: { tour: Tour; found: Survey; on
   const { trail, at, pin } = tour;
   const { screens } = trail;
   const advise = useAdvice(tour);
+  const room = useRef<HTMLDivElement>(null);
+  const [space, setSpace] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!room.current) return;
+    const watch = new ResizeObserver(([entry]) => setSpace({ w: entry.contentRect.width, h: entry.contentRect.height }));
+    watch.observe(room.current);
+    return () => watch.disconnect();
+  }, []);
+  const sizes = useMemo(() => {
+    const drawn = chart(screens);
+    const fits = (size: MapSizes) => {
+      const { width, height } = planMap(drawn, size, false);
+      return !space || (width <= space.w && height <= space.h);
+    };
+    return scales.find(fits) ?? scales[scales.length - 1];
+  }, [screens, space]);
   const chosen = pin >= 0 ? goal(screens, at, screens[at].spots[pin].target) : -1;
   const lineLabel = (track: Track) => t("Road from {from} to {to}", { from: nameOf(screens[track.from], track.from), to: nameOf(screens[track.to], track.to) });
   const serious = found.findings.filter((finding) => finding.kind !== "bare");
   return (
     <div className="map-view">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a double click opens the stop, the button in the panel does the same */}
-      <div className="map-room" onDoubleClick={(event) => (event.target as HTMLElement).closest(".map-stop") && onOpen()}>
+      <div ref={room} className="map-room" onDoubleClick={(event) => (event.target as HTMLElement).closest(".map-stop") && onOpen()}>
         <RouteMap
           stops={screens}
+          sizes={sizes}
           label={t("Map of the tour")}
           lost={found.reached.map((one) => !one)}
           ends={found.ends}

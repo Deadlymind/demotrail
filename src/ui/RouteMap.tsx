@@ -74,7 +74,8 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
   };
 
   return (
-    <section className={`map ${className}`} aria-label={label}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a map without buttons still has to scroll from the keyboard
+    <section className={`map ${className}`} aria-label={label} tabIndex={onStop || onLine ? undefined : 0}>
       <div ref={field} className="map-field" style={{ width: plan.width, height: plan.height } as CSSProperties}>
         <svg className="map-lines" width={plan.width} height={plan.height} aria-hidden="true">
           {plan.lines.map(({ track, path, arrow }) => {

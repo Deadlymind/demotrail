@@ -33,7 +33,7 @@ export function ToursDialog({ tour, onClose }: { tour: Tour; onClose: () => void
     onClose();
     void work;
   };
-  const when = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
+  const when = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const stops = (count: number) => plural(count, "{count} stop", "{count} stops");
   return (
     <Dialog title={t("Tours")} className="tours" onClose={onClose}>

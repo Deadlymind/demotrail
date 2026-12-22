@@ -282,7 +282,7 @@ export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind;
       </Part>
 
       <div className="part">
-        <Toggle label={t("Its own distance")} note={own ? undefined : t("The picture comes as close as at every other stop.")} checked={own} onChange={(on) => tour.editScreen({ zoom: on ? trail.zoom : null })} />
+        <Toggle label={t("A zoom of its own")} note={own ? undefined : t("The picture comes as close as at every other stop.")} checked={own} onChange={(on) => tour.editScreen({ zoom: on ? trail.zoom : null })} />
         {own ? <Range label={t("How close the picture comes")} unit="×" min={1} max={2.5} step={0.05} value={screen.zoom ?? 1} note={spots.length > 1 ? t("With several markers the picture stays back, so all of them are seen.") : undefined} onChange={(zoom) => tour.editScreen({ zoom: Math.round(zoom * 100) / 100 }, "zoom")} /> : null}
         <label className="labelled">
           <span>{t("Notes for you")}</span>

@@ -65,6 +65,8 @@ export type PlayerOptions = {
   start?: number;
   /** Always the whole picture, also on a narrow screen. */
   whole?: boolean;
+  /** The first stop stands there at once, without the pointer coming in. */
+  still?: boolean;
   onChange?: (state: PlayerState) => void;
 };
 export type Player = {
@@ -538,7 +540,8 @@ export function makePlayer(stage: Stage, ways: Ways) {
       else {
         // The first look: the pointer comes in and leads to the first marker.
         started = true;
-        run();
+        if (options.still) settle();
+        else run();
       }
     });
     size.observe(scene);

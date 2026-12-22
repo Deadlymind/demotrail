@@ -15,7 +15,7 @@ export const themes: readonly (Dress & { name: string })[] = [
   { name: "Emergency exit", look: "signpost", ground: "light", sign: "#0b7a4b", accent: "#7be3ab" },
   { name: "Roadworks", look: "signpost", ground: "light", sign: "#ff7a1a", accent: "#0a1b3d" },
   { name: "Museum", look: "callout", ground: "light", sign: "#0a1b3d", accent: "#c8321f" },
-  { name: "Conversation", look: "bubble", ground: "light", sign: "#4a2fa8", accent: "#ff8f70" },
+  { name: "Comic", look: "bubble", ground: "light", sign: "#4a2fa8", accent: "#ff8f70" },
   { name: "Night bus", look: "signpost", ground: "dark", sign: "#eef3fc", accent: "#ffc400" },
   { name: "Cinema", look: "subtitles", ground: "dark", sign: "#0a1b3d", accent: "#ffc400" },
 ];
@@ -104,7 +104,7 @@ export function LookPanel({ tour }: { tour: Tour }) {
       </div>
       <div className="part">
         <Range label={t("How close the picture comes")} unit="×" min={1} max={2.5} step={0.05} value={trail.zoom} onChange={(zoom) => tour.look({ zoom: Math.round(zoom * 100) / 100 }, "zoom")} />
-        <Range label={t("Everything else steps back")} unit="%" min={0} max={80} step={5} value={Math.round(trail.dim * 100)} onChange={(dim) => tour.look({ dim: dim / 100 }, "dim")} />
+        <Range label={t("Darken everything else")} unit="%" min={0} max={80} step={5} value={Math.round(trail.dim * 100)} onChange={(dim) => tour.look({ dim: dim / 100 }, "dim")} />
         <Toggle label={t("Moving pointer")} note={t("A hand travels to the marker and presses it.")} checked={trail.pointer} onChange={(pointer) => tour.look({ pointer })} />
         <Toggle label={t("Route above the picture")} note={t("People see how far they are and can jump to any stop.")} checked={trail.line} onChange={(line) => tour.look({ line })} />
       </div>

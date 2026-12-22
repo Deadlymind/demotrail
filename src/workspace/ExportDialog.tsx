@@ -70,10 +70,12 @@ function HtmlPane({ tour, found, page, onMap }: { tour: Tour; found: Survey; pag
           </button>
         </p>
       ) : null}
-      <button type="button" className="button main" disabled={!page} onClick={() => page && save(page, fileName(tourName(trail), "html"))}>
-        <Download size={20} aria-hidden="true" />
-        {t("Download the file")}
-      </button>
+      <div className="row export-do">
+        <button type="button" className="button main" disabled={!page} onClick={() => page && save(page, fileName(tourName(trail), "html"))}>
+          <Download size={20} aria-hidden="true" />
+          {t("Download the file")}
+        </button>
+      </div>
     </>
   );
 }
@@ -132,10 +134,13 @@ function SitePane({ tour, page }: { tour: Tour; page: Blob | null }) {
       <pre className="code" data-user-content="">
         <code>{isReady ? (inside ? `${code.slice(0, 220)}…` : code) : embedCode({ title, source: { address: "…" }, shape, width })}</code>
       </pre>
-      <button type="button" className="button main" disabled={!isReady} title={isReady ? undefined : t("Type the address of the file first.")} onClick={() => void copy(code, t("Copied the embed code"))}>
-        <Copy size={20} aria-hidden="true" />
-        {t("Copy the code")}
-      </button>
+      <div className="row export-do">
+        <button type="button" className="button main" disabled={!isReady} title={isReady ? undefined : t("Type the address of the file first.")} onClick={() => void copy(code, t("Copied the embed code"))}>
+          <Copy size={20} aria-hidden="true" />
+          {t("Copy the code")}
+        </button>
+        {isReady ? null : <small>{t("Type the address of the file first.")}</small>}
+      </div>
     </>
   );
 }
@@ -241,25 +246,27 @@ function VideoPane({ tour, show }: { tour: Tour; show: Show | null }) {
           />
         ) : null}
       </fieldset>
-      {made ? (
-        <button type="button" className="button main" onClick={() => save(made.blob, fileName(tourName(tour.trail), made.ending))}>
-          <Download size={20} aria-hidden="true" />
-          {t("Download, {size}", { size: readableSize(made.blob.size) })}
-        </button>
-      ) : isBusy ? (
-        <div className="working">
-          <progress value={part} max={1} aria-label={t("Making the video")} />
-          <button type="button" className="button" onClick={() => stop.current?.abort()}>
-            <Square size={18} aria-hidden="true" />
-            {t("Stop at {percent} %", { percent: Math.round(part * 100) })}
+      <div className="row export-do">
+        {made ? (
+          <button type="button" className="button main" onClick={() => save(made.blob, fileName(tourName(tour.trail), made.ending))}>
+            <Download size={20} aria-hidden="true" />
+            {t("Download, {size}", { size: readableSize(made.blob.size) })}
           </button>
-        </div>
-      ) : (
-        <button type="button" className="button main" disabled={!reel || !kinds} onClick={() => void make()}>
-          <Film size={20} aria-hidden="true" />
-          {t("Make the video")}
-        </button>
-      )}
+        ) : isBusy ? (
+          <div className="working">
+            <progress value={part} max={1} aria-label={t("Making the video")} />
+            <button type="button" className="button" onClick={() => stop.current?.abort()}>
+              <Square size={18} aria-hidden="true" />
+              {t("Stop at {percent} %", { percent: Math.round(part * 100) })}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="button main" disabled={!reel || !kinds} onClick={() => void make()}>
+            <Film size={20} aria-hidden="true" />
+            {t("Make the video")}
+          </button>
+        )}
+      </div>
     </>
   );
 }
@@ -310,7 +317,7 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
         ]}
         onChange={(value) => setDressed(value === "dressed")}
       />
-      <div className="row">
+      <div className="row export-do">
         <button type="button" className="button main" disabled={!still} onClick={() => still && save(still.blob, name)}>
           <Download size={20} aria-hidden="true" />
           {t("Download the picture")}
@@ -326,7 +333,7 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
 }
 
 export function saveProject(tour: Tour): void {
-  save(new Blob([projectText(tour.trail)], { type: "application/json" }), fileName(tourName(tour.trail), "demotrail.json"));
+  save(new Blob([projectText(tour.trail)], { type: "application/json" }), fileName(tourName(tour.trail), "demotrail.json"), { next: [] });
 }
 
 /** Signposts to everything a tour can become. */
@@ -363,10 +370,12 @@ export function ExportDialog({ tour, found, first, onMap, onClose }: { tour: Tou
                   <span>{t("It contains your notes and the pictures without their covers. Give it only to people who may see them.")}</span>
                 </p>
               ) : null}
-              <button type="button" className="button main" onClick={() => saveProject(tour)}>
-                <Download size={20} aria-hidden="true" />
-                {t("Save project")}
-              </button>
+              <div className="row export-do">
+                <button type="button" className="button main" onClick={() => saveProject(tour)}>
+                  <Download size={20} aria-hidden="true" />
+                  {t("Save project")}
+                </button>
+              </div>
             </>
           ) : null}
         </div>

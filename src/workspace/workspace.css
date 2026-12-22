@@ -522,7 +522,8 @@
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
-  overflow-wrap: anywhere;
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 .themes input {
   position: absolute;
@@ -678,14 +679,22 @@
   border-radius: 8px;
   background: #ffffff;
 }
-.strip-plate img {
+/* A wide picture fills the plate, a tall one shows its top. The covers lie where they lie in the picture. */
+.strip-picture {
+  position: relative;
+  display: block;
+  align-self: start;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 0;
 }
-.strip-plate > i {
-  display: none;
+.strip-picture img {
+  width: 100%;
+  height: auto;
+  min-height: calc(var(--plate) - 6px);
+  object-fit: cover;
+}
+.strip-picture i {
+  position: absolute;
+  background: var(--night);
 }
 .strip li > button:hover .strip-plate {
   border-color: var(--yellow);
@@ -851,8 +860,13 @@
 }
 
 /* Where a tour can go */
-.export {
-  width: min(960px, calc(100vw - 24px));
+@media (min-width: 641px) {
+  .export {
+    width: min(960px, calc(100vw - 24px));
+  }
+}
+.export .window-body {
+  padding-bottom: 0;
 }
 .export-body {
   display: grid;
@@ -860,8 +874,10 @@
   gap: 40px;
 }
 .posts {
-  position: relative;
+  position: sticky;
+  top: 78px;
   display: grid;
+  align-self: start;
   align-content: start;
   gap: 10px;
   padding-bottom: 60px;
@@ -922,15 +938,30 @@
 .export-pane {
   display: grid;
   align-content: start;
+  grid-template-rows: auto;
   gap: 18px;
   min-height: 440px;
 }
 .export-pane > p:first-child {
   max-width: 58ch;
 }
-.export-pane > .button.main,
-.export-pane > .row > .button.main {
-  justify-self: start;
+/* The button that makes the thing is always in the same place, however long the settings above it are. */
+.export-do {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  align-self: end;
+  padding-block: 12px 24px;
+  background: var(--sheet);
+}
+.export-do small {
+  color: var(--quiet);
+  font-size: 15px;
+}
+.export-do .working {
+  flex: 1;
+}
+.export-do .button.main {
   min-height: 50px;
   padding-inline: 22px;
   font-size: 18px;
@@ -1161,6 +1192,20 @@
     justify-content: center;
     padding-inline: 6px;
   }
+  .work[data-mode="markers"] .stage {
+    height: auto;
+    grid-template-rows: auto auto;
+  }
+  .edit-stage {
+    height: max(300px, 47svh);
+  }
+  /* While markers are placed the picture has the whole width. The words are in the fields below it. */
+  .edit-stage:not([data-near]) {
+    height: min(52svh, calc((100vw - 16px) * var(--ratio) + 24px));
+  }
+  .edit-stage:not([data-near]) .dt[data-narrow] .dt-sign {
+    display: none;
+  }
   .stage {
     position: sticky;
     z-index: 5;
@@ -1272,6 +1317,7 @@
     gap: 18px;
   }
   .posts {
+    position: static;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     padding: 0;
@@ -1294,7 +1340,10 @@
   .export-pane {
     min-height: 0;
   }
-  .export-pane > .button.main {
-    justify-self: stretch;
+  .export-do {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .export-do > .button.main {
+    flex: 1 1 100%;
   }
 }

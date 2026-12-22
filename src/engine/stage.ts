@@ -134,8 +134,9 @@ export function makeStage() {
     const left = (width - w) / 2;
     const top = narrow ? bar + edge : (height - bar - h) / 2 + bar;
     const middle = count ? { x: stop.spots.reduce((sum, spot) => sum + spot.x, 0) / count, y: stop.spots.reduce((sum, spot) => sum + spot.y, 0) / count } : { x: 50, y: 50 };
-    // Several markers have to be seen together, so the camera stays back.
-    const to = camera(w, h, stop, base * (count === 1 && !isWhole ? zoom : 1), middle.x / 100, middle.y / 100);
+    // Several markers have to be seen together, so the camera stays back. On a
+    // phone the part around the marker is close already and comes no closer.
+    const to = camera(w, h, stop, count === 1 && !isWhole ? Math.max(base, fit * zoom) : base, middle.x / 100, middle.y / 100);
     const points = stop.spots.map((spot) => ({ x: left + to.x + (spot.x / 100) * stop.w * to.scale, y: top + to.y + (spot.y / 100) * stop.h * to.scale }));
     const box = { left, top, right: left + w, bottom: top + h };
     let stand: Stand | null = null;

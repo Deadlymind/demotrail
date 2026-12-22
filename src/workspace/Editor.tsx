@@ -26,10 +26,10 @@ type Open = "play" | "tours" | Format | null;
 
 /** Says whether the work is safe, and lets people decide that it should not be kept. */
 function Safe({ tour }: { tour: Tour }) {
-  const { draft, keeping, untouched, trail } = tour;
+  const { draft, keeping, untouched } = tour;
   const isSafe = keeping && !draft.refused;
   const time = draft.savedAt ? new Intl.DateTimeFormat(locale(), { timeStyle: "short" }).format(draft.savedAt) : "";
-  const state = !isSafe ? t("Not saved") : untouched || !trail.screens.length ? t("Sample") : draft.savedAt ? t("Saved") : t("Saving");
+  const state = !isSafe ? t("Not saved") : untouched ? t("Sample") : draft.savedAt ? t("Saved") : t("Saving");
   return (
     <Popover
       className="button bare safe"
@@ -48,7 +48,7 @@ function Safe({ tour }: { tour: Tour }) {
           <Toggle label={t("Keep my tours on this device")} note={keeping ? t("Switching this off also deletes the tours that are kept already.") : undefined} checked={keeping} onChange={(on) => void tour.keepTours(on)} />
         </>
       )}
-      <button type="button" className="button" onClick={() => saveProject(tour)} disabled={!trail.screens.length}>
+      <button type="button" className="button" onClick={() => saveProject(tour)}>
         {t("Save project")}
       </button>
     </Popover>
@@ -177,7 +177,7 @@ export function Editor() {
             <FolderOpen size={22} aria-hidden="true" />
           </button>
           <input className="field tour-name" aria-label={t("Tour title")} data-user-content="" value={trail.title} maxLength={limits.title} placeholder={t("My tour")} disabled={!tour.open} onChange={(event) => tour.look({ title: event.currentTarget.value }, "name")} />
-          <Safe tour={tour} />
+          {isEmpty ? null : <Safe tour={tour} />}
         </div>
         <fieldset className="choice modes" disabled={!ready}>
           <legend className="unseen">{t("What the picture shows")}</legend>

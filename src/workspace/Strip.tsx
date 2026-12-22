@@ -114,12 +114,14 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
                 >
                   <i className="strip-dot" aria-hidden="true" />
                   <span className="strip-plate">
-                    {/* biome-ignore lint/performance/noImgElement: the visitor's own picture, already on this device */}
-                    <img src={screen.src} alt="" draggable={false} />
-                    {screen.covers.map((cover, one) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: covers have no name of their own
-                      <i key={one} style={{ left: `${cover.x}%`, top: `${cover.y}%`, width: `${cover.w}%`, height: `${cover.h}%` }} />
-                    ))}
+                    <span className="strip-picture">
+                      {/* biome-ignore lint/performance/noImgElement: the visitor's own picture, already on this device */}
+                      <img src={screen.src} alt="" draggable={false} />
+                      {screen.covers.map((cover, one) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: covers have no name of their own
+                        <i key={one} style={{ left: `${cover.x}%`, top: `${cover.y}%`, width: `${cover.w}%`, height: `${cover.h}%` }} />
+                      ))}
+                    </span>
                   </span>
                   <span className="strip-name" data-user-content="">
                     {nameOf(screen, index)}

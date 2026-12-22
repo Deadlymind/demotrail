@@ -9,6 +9,7 @@ import { Plate } from "@/ui/Plate";
 import { RouteMap } from "@/ui/RouteMap";
 import { useLocale } from "@/use-locale";
 import { Sample, themes } from "@/workspace/LookPanel";
+import { Walk } from "./Walk";
 
 function Step({ title, children, picture }: { title: string; children: ReactNode; picture?: ReactNode }) {
   return (
@@ -54,7 +55,7 @@ function Compare() {
   );
 }
 
-const small = { column: 132, lane: 100, slim: 34, plateW: 84, plateH: 56, edge: 24, apart: 10, round: 14 };
+const small = { column: 106, lane: 88, slim: 30, plateW: 70, plateH: 46, edge: 20, apart: 10, round: 12 };
 
 export function Guide() {
   const lang = useLocale();
@@ -64,8 +65,7 @@ export function Guide() {
     ["n", t("Add a marker")],
     ["arrowright", t("Move the chosen marker or cover")],
     ["delete", t("Remove it")],
-    ["pagedown", t("Next stop")],
-    ["shift+pagedown", t("Move screen later")],
+    ["mod+d", t("Duplicate screen")],
     ["3", t("Show the map")],
     ["space", t("Play the tour")],
     ["mod+s", t("Download the HTML file")],
@@ -128,7 +128,7 @@ export function Guide() {
         >
           <p>{t("Under Look you find eight themes, four kinds of signs and your own colours. Take a marker colour that does not occur in your product, so the eye finds it without searching.")}</p>
         </Step>
-        <Step title={t("Walk it yourself")}>
+        <Step title={t("Walk it yourself")} picture={<Walk />}>
           <p>{t("Press Play and go through the tour as a visitor, once on the large screen and once as on a phone. On a phone the picture moves close to the marker, so small letters stay readable.")}</p>
           <p>{t("If you present live, write notes for yourself at each stop. They appear beside the tour or in a second window, together with a clock. Any clicker for slides moves the tour on.")}</p>
         </Step>

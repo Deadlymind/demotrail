@@ -90,11 +90,12 @@ test("markers are put up, moved, led somewhere and removed", async ({ page }) =>
   // Web addresses are checked before they are taken.
   await page.getByRole("button", { name: /Marker 2/ }).last().click();
   await leads.selectOption("web");
-  await page.getByLabel("Address").fill("not an address");
+  const address = page.getByRole("textbox", { name: /^Address/ });
+  await address.fill("not an address");
   await expect(page.getByText("Type a full address")).toBeVisible();
-  await page.getByLabel("Address").fill("example.com/help");
+  await address.fill("example.com/help");
   await expect(page.getByText("It opens in a new tab")).toBeVisible();
-  await page.getByLabel("Address").blur();
+  await address.blur();
   await page.keyboard.press("Delete");
   await expect(page.locator(markers)).toHaveCount(1);
 });
@@ -288,6 +289,7 @@ test("the tour becomes a video", async ({ page }) => {
   await turn(page, /1280 × 720/);
   await page.waitForTimeout(600);
   await shoot(page, "app-video");
+  await expect(page.getByRole("button", { name: "Make the video" })).toBeInViewport();
   await page.getByRole("button", { name: "Make the video" }).click();
   const video = page.locator(".reel video");
   await expect(video).toBeVisible({ timeout: 90_000 });

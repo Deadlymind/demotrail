@@ -1,6 +1,6 @@
 "use client";
 import { AppWindow, NotebookText, Smartphone, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Player, PlayerState } from "@/engine/player";
 import { playerCss } from "@/engine/player-css";
@@ -137,7 +137,7 @@ export function PlayDialog({ trail, onClose }: { trail: Trail; onClose: () => vo
         </div>
       </header>
       <div className="theatre-room" data-phone={phone || undefined} data-notes={(notes && !other) || undefined}>
-        <div className="theatre-stage" data-preview="">
+        <div className="theatre-stage" data-preview="" style={{ "--dt-font": trail.letters ? "var(--type)" : undefined } as CSSProperties}>
           <div ref={root} />
         </div>
         {notes && !other ? <aside aria-label={t("Notes for you")}>{sheet}</aside> : null}

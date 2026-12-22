@@ -492,6 +492,38 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* On a tablet the line has the whole width, and the picture is as high as it needs to be. */
+@media (max-width: 1000px) and (min-width: 761px) {
+  .hero {
+    grid-template-rows: repeat(4, auto);
+    min-height: 0;
+  }
+  .hero-lead {
+    margin-top: 10px;
+  }
+  .hero-line {
+    display: contents;
+  }
+  .hero-line nav {
+    grid-row: 2;
+    margin-top: 20px;
+  }
+  .hero-line li:last-child::before {
+    display: none;
+  }
+  .hero-scene {
+    grid-row: 3;
+    height: calc((100vw - 96px) * 0.625 + 64px);
+  }
+  .hero-go {
+    grid-row: 4;
+    justify-self: end;
+    margin: 8px 24px 8px 0;
+  }
+  [dir="rtl"] .hero-go {
+    margin: 8px 0 8px 24px;
+  }
+}
 @media (max-width: 760px) {
   .hero {
     display: flex;

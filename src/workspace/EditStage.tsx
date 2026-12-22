@@ -1,5 +1,5 @@
 "use client";
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { toShow } from "@/engine/pictures";
 import type { Player, Show } from "@/engine/player";
 import { playerCss } from "@/engine/player-css";
@@ -24,7 +24,7 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
   const { trail, at, pin, screen } = tour;
   const lang = useLocale();
   const root = useRef<HTMLDivElement>(null);
-  const run = useRef<{ player: Player; lang: string } | null>(null);
+  const run = useRef<{ player: Player; lang: string; near: boolean } | null>(null);
   const grip = useRef<Grip | null>(null);
   const wantsFocus = useRef(false);
   const added = useRef(0);
@@ -44,10 +44,10 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
 
   useEffect(() => {
     if (!dressed?.stops[at] || !root.current) return;
-    if (run.current?.lang === dressed.lang) run.current.player.update(dressed, at);
+    if (run.current?.lang === dressed.lang && run.current.near === near) run.current.player.update(dressed, at);
     else {
       run.current?.player.destroy();
-      run.current = { lang: dressed.lang, player: player(root.current, dressed, playerWords(), { controls: false, line: false, whole: true, start: at }) };
+      run.current = { lang: dressed.lang, near, player: player(root.current, dressed, playerWords(), { controls: false, line: false, whole: !near, still: !near, start: at }) };
       setReady(true);
     }
     const stop = dressed.stops[at];
@@ -61,7 +61,7 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
       if (index === pin && wantsFocus.current) mark.focus({ preventScroll: true });
     });
     if (pin >= 0) wantsFocus.current = false;
-  }, [dressed, at, pin]);
+  }, [dressed, at, pin, near]);
   useEffect(
     () => () => {
       run.current?.player.destroy();
@@ -142,9 +142,11 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
     event.stopPropagation();
   };
 
+  const stop = show?.stops[at];
+  const style = { "--ratio": stop ? stop.h / stop.w : 0.6, "--dt-font": trail.letters ? "var(--type)" : undefined } as CSSProperties;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a pad for the pointer; from the keyboard, the markers in it and the panel do the same
-    <div className="edit-stage" data-preview="" data-ready={ready || undefined} data-near={near || undefined} onPointerDownCapture={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={click} onDoubleClick={follow} onKeyDownCapture={press}>
+    <div className="edit-stage" style={style} data-preview="" data-ready={ready || undefined} data-near={near || undefined} onPointerDownCapture={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={click} onDoubleClick={follow} onKeyDownCapture={press}>
       <style href="dt-player" precedence="default">
         {playerCss}
       </style>

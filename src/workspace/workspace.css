@@ -1169,6 +1169,12 @@
 
 /* On a low screen the picture gets the room. */
 @media (max-height: 800px) and (min-width: 861px) {
+  .reel {
+    height: clamp(150px, 100svh - 524px, 340px);
+  }
+  .reel > * {
+    max-height: clamp(150px, 100svh - 524px, 340px);
+  }
   .strip {
     --plate: 46px;
   }

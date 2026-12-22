@@ -252,7 +252,7 @@ test("nothing gets lost between the draft, the shelf and slow work", async ({ pa
   await expect(name).toHaveValue("Mine, and longer");
   await tours.click();
   await page.getByRole("button", { name: /The plant clinic/ }).click();
-  await expect(page.locator(".strip li")).toHaveCount(10);
+  await expect(name).toHaveValue("The plant clinic");
   await tours.click();
   await expect(mine).toHaveCount(1);
   await expect(mine).toContainText("Mine, and longer");

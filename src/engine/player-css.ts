@@ -45,7 +45,7 @@ export const playerCss = `
 .dt-plate{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:var(--dt-sign)}
 .dt-plate-line{fill:none;stroke:var(--dt-on-sign);stroke-width:2.5}
 .dt-text,.dt-directions{position:relative}
-.dt-sign[data-long] .dt-body{position:relative;max-height:calc(var(--dt-high) - 44px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:currentColor transparent}
+.dt-sign[data-long] .dt-body{position:relative;max-height:calc(var(--dt-high) - 44px);padding-bottom:20px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:currentColor transparent;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 .dt-title{font-size:23px;font-weight:900;line-height:1.12;letter-spacing:-.005em;text-wrap:balance;overflow-wrap:anywhere}
 .dt-note{white-space:pre-line;text-wrap:pretty;overflow-wrap:anywhere}
 .dt-title+.dt-note{margin-top:8px}
@@ -56,7 +56,8 @@ export const playerCss = `
 .dt[dir=rtl] .dt-direction{padding:5px 6px 5px 14px}
 .dt-direction:hover{background:color-mix(in srgb,var(--dt-on-sign) 16%,transparent)}
 .dt .dt-sign :focus-visible{outline-color:var(--dt-on-sign);border-radius:99px}
-.dt .dt-sign .dt-body:focus-visible{border-radius:4px}
+.dt .dt-sign .dt-body:focus-visible{outline:none;border-radius:0}
+.dt-sign:has(>.dt-body:focus-visible){outline:3px solid var(--dt-ink);outline-offset:4px;border-radius:14px}
 .dt[data-look=callout] .dt-sign{padding:20px 20px 16px;color:#0a1b3d;border-top:7px solid var(--dt-accent)}
 .dt[data-look=callout] .dt-plate{fill:#fff;filter:drop-shadow(0 0 0 #0a1b3d) drop-shadow(0 6px 16px #0a1b3d47)}
 .dt[data-look=callout] .dt-sign :focus-visible{outline-color:#0a1b3d}

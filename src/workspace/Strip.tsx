@@ -4,6 +4,7 @@ import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, u
 import { type Survey, waysOf } from "@/engine/ways";
 import { rtl, t } from "@/i18n";
 import { nameOf } from "@/ui/RouteMap";
+import { bring } from "@/ui/scroll";
 import type { Tour } from "./useTour";
 
 /** How high the road to another stop rises above the line. */
@@ -28,10 +29,8 @@ export function Strip({ tour, found, onAdd }: { tour: Tour; found: Survey; onAdd
   // The chosen stop comes into view without moving the page.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new stop also changes how far there is to scroll
   useEffect(() => {
-    const stop = list.current?.children[at] as HTMLElement | undefined;
-    if (!stop || !box.current) return;
-    const [outer, inner] = [box.current.getBoundingClientRect(), stop.getBoundingClientRect()];
-    if (inner.left < outer.left + 24 || inner.right > outer.right - 24) box.current.scrollBy({ left: inner.left + inner.width / 2 - outer.left - outer.width / 2, behavior: "smooth" });
+    const stop = list.current?.children[at];
+    if (stop && box.current) bring(box.current, stop, { x: 24 });
   }, [at, screens.length]);
 
   const gapAt = (x: number) => {

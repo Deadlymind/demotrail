@@ -910,6 +910,34 @@ test("the sizes between and below the usual ones hold", async ({ page }) => {
   }
 });
 
+test("the map follows the chosen stop, also from right to left", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  /** How far the chosen stop sticks out of the map, and how far it is above or below its middle. */
+  const off = () =>
+    page.evaluate(() => {
+      const [box, stop] = [".map", ".map-stop[aria-pressed=true]"].map((part) => document.querySelector(part)?.getBoundingClientRect());
+      if (!box || !stop) throw new Error("no map");
+      return { out: Math.max(box.left - stop.left, stop.right - box.right, box.top - stop.top, stop.bottom - box.bottom), middle: Math.abs(stop.top + stop.bottom - box.top - box.bottom) / 2 };
+    });
+  for (const lang of ["en", "ar"]) {
+    await open(page, `/editor/?lang=${lang}`);
+    await page.locator(".bar-tour > .icon").click();
+    await page.locator(".shelf-open").last().click();
+    await expect(page.locator(".strip li:not(.strip-add)")).toHaveCount(9);
+    await page.locator(".modes input").nth(2).click();
+    await expect(page.locator(".map-stop")).toHaveCount(9);
+    // It begins with the stop that was being worked on, whatever size the map takes.
+    await expect.poll(async () => (await off()).middle).toBeLessThan(3);
+    await page.locator(".map-stop").first().click();
+    for (let at = 1; at < 9; at += 1) {
+      await page.keyboard.press("PageDown");
+      await expect(page.locator(`.map-stop[data-stop="${at}"]`)).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(async () => (await off()).out).toBeLessThanOrEqual(0);
+    }
+    await shoot(page, `app-small-map-end-${lang}`);
+  }
+});
+
 test("a broken picture does not hold up the others", async ({ page }) => {
   await open(page);
   const broken = { name: "2 torn.png", mimeType: "image/png", buffer: Buffer.from("this is no picture") };

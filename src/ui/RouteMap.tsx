@@ -4,6 +4,7 @@ import { type MapSizes, planMap } from "@/engine/map";
 import { chart, type Track } from "@/engine/ways";
 import { rtl, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
+import { bring } from "./scroll";
 import "./map.css";
 
 export type MapStop = { id: string; title: string; src: string; spots: readonly { target: string }[] };
@@ -78,14 +79,16 @@ export function RouteMap({ stops, label, sizes = roomy, lost, ends, closed, onLi
   const [pull, setPull] = useState<{ from: number; x: number; y: number; over: number } | null>(null);
   const { plateW, plateH } = sizes;
 
-  // The chosen stop is brought into view, also when it was chosen somewhere else.
+  // The chosen stop is brought into view, also when it was chosen somewhere else. A map in a new size begins with it.
+  const drawn = useRef<MapSizes | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new plan moves the stops
   useEffect(() => {
     const box = field.current?.parentElement;
-    const stop = plan.stops.find((one) => one.at === selected);
+    const stop = field.current?.querySelector(`[data-stop="${selected}"]`);
     if (!box || !stop) return;
-    if (stop.x - plateW / 2 < box.scrollLeft + 20 || stop.x + plateW / 2 > box.scrollLeft + box.clientWidth - 20) box.scrollTo({ left: stop.x - box.clientWidth / 2, behavior: "smooth" });
-    if (stop.y - plateH / 2 < box.scrollTop + 10 || stop.y + plateH > box.scrollTop + box.clientHeight - 10) box.scrollTo({ top: stop.y - box.clientHeight / 2, behavior: "smooth" });
-  }, [selected, plan, plateW, plateH]);
+    bring(box, stop, { x: 20, y: 10 }, drawn.current !== sizes);
+    drawn.current = sizes;
+  }, [selected, plan, sizes]);
 
   const stateOf = (track: Track): keyof typeof layers => (closed?.has(lineKey(track)) ? "closed" : lost?.[track.from] ? "lost" : selectedLine === lineKey(track) ? "chosen" : track.back ? "back" : "open");
   const lines = plan.lines.map((line) => ({ ...line, state: stateOf(line.track) })).sort((one, other) => layers[one.state] - layers[other.state]);

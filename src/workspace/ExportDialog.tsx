@@ -72,9 +72,10 @@ function useSaved(sends = true): [ReactNode, (blob: Blob, name: string) => void]
   ];
 }
 
+type Still = { of: string; url: string; blob: Blob; w: number; h: number };
 /** One stop as a picture. The last one stays until the next is ready, and `isNew` says that it is. */
 function useStill(show: Show | null, at: number, cut: Cut) {
-  const [made, setMade] = useState<{ of: string; url: string; blob: Blob; w: number; h: number } | null>(null);
+  const [made, setMade] = useState<Still | null>(null);
   const of = `${at} ${cut}`;
   useEffect(() => {
     let active = true;
@@ -95,8 +96,7 @@ function useStill(show: Show | null, at: number, cut: Cut) {
 }
 
 /** How the tour begins, to see what is about to leave the house. */
-function First({ show }: { show: Show | null }) {
-  const { made } = useStill(show, 0, "close");
+function First({ made }: { made: Still | null }) {
   return (
     <div className="reel" style={{ "--ratio": made ? made.w / made.h : 1.6 } as CSSProperties}>
       {/* biome-ignore lint/performance/noImgElement: made in this tab a moment ago */}
@@ -105,7 +105,7 @@ function First({ show }: { show: Show | null }) {
   );
 }
 
-function HtmlPane({ tour, found, show, page, onMap }: { tour: Tour; found: Survey; show: Show | null; page: Blob | null; onMap: () => void }) {
+function HtmlPane({ tour, found, first, page, onMap }: { tour: Tour; found: Survey; first: Still | null; page: Blob | null; onMap: () => void }) {
   const { trail } = tour;
   const [result, keep] = useSaved();
   const covers = trail.screens.reduce((sum, screen) => sum + screen.covers.length, 0);
@@ -113,7 +113,7 @@ function HtmlPane({ tour, found, show, page, onMap }: { tour: Tour; found: Surve
   return (
     <>
       <p>{t("One file with the pictures, the letters and the player in it. Mail it, put it on any web space, or open it without internet.")}</p>
-      <First show={show} />
+      <First made={first} />
       <ul className="facts">
         <li>{plural(trail.screens.length, "{count} stop", "{count} stops")}</li>
         {covers ? <li>{plural(covers, "{count} cover, painted into the picture", "{count} covers, painted into the pictures")}</li> : null}
@@ -398,13 +398,13 @@ function PicturePane({ tour, show }: { tour: Tour; show: Show | null }) {
 const projectFile = ({ trail }: Tour): [Blob, string] => [new Blob([projectText(trail)], { type: "application/json" }), fileName(tourName(trail), "demotrail.json")];
 export const saveProject = (tour: Tour): void => save(...projectFile(tour), { next: [] });
 
-function ProjectPane({ tour, show }: { tour: Tour; show: Show | null }) {
+function ProjectPane({ tour, first }: { tour: Tour; first: Still | null }) {
   const { screens } = tour.trail;
   const [result, keep] = useSaved(false);
   return (
     <>
       <p>{t("Everything you need to go on working: on another device, or together with someone else. Open it again under Tours.")}</p>
-      <First show={show} />
+      <First made={first} />
       {screens.some((screen) => screen.covers.length || screen.talk) ? (
         <p className="warning">
           <TriangleAlert size={20} aria-hidden="true" />
@@ -426,6 +426,7 @@ function ProjectPane({ tour, show }: { tour: Tour; show: Show | null }) {
 export function ExportDialog({ tour, found, first, onMap, onClose }: { tour: Tour; found: Survey; first: Format; onMap: () => void; onClose: () => void }) {
   const [format, setFormat] = useState<Format>(first);
   const { show, page } = useFinished(tour);
+  const { made } = useStill(show, 0, "close");
   return (
     <Dialog title={t("Where should it go?")} className="export" onClose={onClose}>
       <div className="export-body">
@@ -442,11 +443,11 @@ export function ExportDialog({ tour, found, first, onMap, onClose }: { tour: Tou
           ))}
         </fieldset>
         <div className="export-pane" key={format}>
-          {format === "html" ? <HtmlPane tour={tour} found={found} show={show} page={page} onMap={onMap} /> : null}
+          {format === "html" ? <HtmlPane tour={tour} found={found} first={made} page={page} onMap={onMap} /> : null}
           {format === "site" ? <SitePane tour={tour} page={page} /> : null}
           {format === "video" ? <VideoPane tour={tour} show={show} /> : null}
           {format === "picture" ? <PicturePane tour={tour} show={show} /> : null}
-          {format === "project" ? <ProjectPane tour={tour} show={show} /> : null}
+          {format === "project" ? <ProjectPane tour={tour} first={made} /> : null}
         </div>
       </div>
     </Dialog>

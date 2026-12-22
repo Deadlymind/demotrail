@@ -66,10 +66,6 @@ function Header() {
             {links}
           </ul>
         </nav>
-        <div className="menu-end">
-          <LanguageMenu />
-          <ThemeButton words />
-        </div>
       </dialog>
     </header>
   );

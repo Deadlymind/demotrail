@@ -14,6 +14,8 @@
   min-height: 44px;
   margin-inline-end: 18px;
   color: var(--ink);
+  /* The name keeps its letters in every language. */
+  font-family: var(--type);
   font-size: 22px;
   font-weight: 900;
   letter-spacing: -0.015em;
@@ -65,8 +67,7 @@
   gap: 4px;
   margin-inline-start: auto;
 }
-.top .ld-lang,
-.menu .ld-lang {
+.top .top-end .ld-lang {
   height: 44px;
   min-width: 44px;
   padding: 0 10px;
@@ -75,9 +76,12 @@
 .top .round {
   display: grid;
   place-items: center;
+  border-radius: 8px;
+}
+.top .round,
+.top .k-loadout {
   width: 44px;
   height: 44px;
-  border-radius: 8px;
 }
 .top .round:hover,
 .top .ld-lang:hover {
@@ -107,6 +111,7 @@
   align-items: center;
   justify-content: space-between;
   min-height: 52px;
+  font-family: var(--type);
   font-size: 22px;
   font-weight: 900;
 }
@@ -156,25 +161,6 @@
 .menu li a span {
   padding-top: 6px;
 }
-.menu-end {
-  display: flex;
-  gap: 10px;
-}
-.menu-end > * {
-  border: 2px solid #ffffff;
-  border-radius: 8px;
-}
-.menu .round {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 48px;
-  padding: 4px 16px 0;
-  font-weight: 700;
-}
-.menu .ld-lang {
-  height: 48px;
-}
 .menu .close {
   display: grid;
   place-items: center;
@@ -212,11 +198,10 @@
 @media (max-width: 860px) {
   .top {
     min-height: 60px;
-    padding: 6px 8px 6px 14px;
+    padding-block: 6px;
+    padding-inline: 14px 8px;
   }
-  .top nav,
-  .top-end .ld-lang,
-  .top-end > .round:not(.menu-button) {
+  .top nav {
     display: none;
   }
   .top .menu-button {
@@ -225,8 +210,25 @@
   .home-link {
     margin: 0;
   }
-  [dir="rtl"] .top {
-    padding: 6px 14px 6px 8px;
+}
+/* On a phone the name and four buttons share the row, each of them wide enough for a finger. */
+@media (max-width: 480px) {
+  .top {
+    gap: 0;
+    padding-inline: 12px 4px;
+  }
+  .top-end {
+    flex: none;
+    gap: 0;
+  }
+  .top .ld-lang svg {
+    width: 20px;
+    height: 20px;
+  }
+  .home-link {
+    gap: 8px;
+    min-width: 0;
+    font-size: clamp(17px, 5.6vw, 22px);
   }
 }
 

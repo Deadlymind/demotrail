@@ -910,6 +910,37 @@ test("the sizes between and below the usual ones hold", async ({ page }) => {
   }
 });
 
+test("on a phone the header holds the name, language, theme, menu and Loadout", async ({ page }) => {
+  for (const width of [320, 360, 390, 640]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const lang of ["en", "ar"]) {
+      await page.goto(`/faq/?lang=${lang}`);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await settle(page);
+      const parts = await page.locator(".top").evaluate((top) =>
+        [".home-link", ".ld-lang", ".round:not(.menu-button)", ".menu-button", ".k-loadout"].map((part) => {
+          const { left, right, width, height } = (top.querySelector(part) as Element).getBoundingClientRect();
+          return { left, right, least: Math.min(width, height) };
+        }),
+      );
+      const row = lang === "ar" ? parts.reverse() : parts;
+      for (const [at, { left, right, least }] of row.entries()) {
+        expect(least, `${lang} ${width} px, part ${at + 1}`).toBeGreaterThanOrEqual(44);
+        expect(left).toBeGreaterThanOrEqual(at ? row[at - 1].right - 0.5 : 0);
+        expect(right).toBeLessThanOrEqual(width);
+      }
+      // The name is not squeezed either.
+      expect(await page.locator(".home-link").evaluate((link) => link.scrollWidth - link.clientWidth)).toBeLessThanOrEqual(1);
+      if (width === 360) {
+        expect(await overflow(page)).toEqual([]);
+        await page.locator(".menu-button").click();
+        await settle(page, 300);
+        await shoot(page, `app-small-menu-${lang}`);
+      }
+    }
+  }
+});
+
 test("the map follows the chosen stop, also from right to left", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   /** How far the chosen stop sticks out of the map, and how far it is above or below its middle. */

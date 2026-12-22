@@ -1,7 +1,7 @@
 "use client";
-import { Check, CloudOff, Download, FolderOpen, ImagePlus, Map as MapIcon, MapPin, Play, Redo2, SquareDashed, Undo2 } from "lucide-react";
+import { Check, CircleDashed, Download, FolderOpen, ImagePlus, Map as MapIcon, MapPin, Play, Redo2, SquareDashed, Undo2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { type CoverKind, freePlace, limits } from "@/engine/trail";
+import { type CoverKind, limits } from "@/engine/trail";
 import { survey } from "@/engine/ways";
 import { locale, plural, t } from "@/i18n";
 import { type Command, fileName, isWriting, printed, save, toast, useCommands, useIntake } from "@/kit";
@@ -36,7 +36,7 @@ function Safe({ tour }: { tour: Tour }) {
       className="button bare safe"
       button={
         <>
-          {isSafe ? <Check size={18} aria-hidden="true" /> : <CloudOff size={18} aria-hidden="true" />}
+          {isSafe && draft.savedAt && !untouched ? <Check size={18} aria-hidden="true" /> : <CircleDashed size={18} aria-hidden="true" />}
           <span aria-live="polite">{state}</span>
         </>
       }
@@ -141,7 +141,7 @@ export function Editor() {
     { id: "markers", title: t("Place markers"), group: work, keys: "1", when: ready, run: () => turnTo("markers") },
     { id: "covers", title: t("Cover something"), group: work, keys: "2", when: ready, run: () => turnTo("cover") },
     { id: "map", title: t("Show the map"), group: work, keys: "3", when: ready, run: () => turnTo("map") },
-    { id: "marker", title: t("Add a marker"), group: work, keys: "n", when: ready && !!screen && screen.spots.length < limits.spots, run: () => screen && tour.addSpot(freePlace(screen.spots)) },
+    { id: "marker", title: t("Add a marker"), group: work, keys: "n", when: ready && !!screen && screen.spots.length < limits.spots, run: tour.newSpot },
     { id: "remove", title: cover >= 0 ? t("Remove the cover") : t("Remove the marker"), group: work, keys: ["delete", "backspace"], when: ready && (pin >= 0 || cover >= 0), run: () => (cover >= 0 ? tour.removeCover(cover) : tour.removeSpot(pin)) },
     { id: "let-go", title: t("Choose nothing"), group: work, keys: "escape", onlyKeys: true, when: ready && (pin >= 0 || cover >= 0), run: () => tour.select(at) },
     { id: "next", title: t("Next stop"), group: stops, keys: "pagedown", when: ready && at < trail.screens.length - 1, run: () => tour.select(at + 1) },

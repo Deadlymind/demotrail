@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clinicTrail } from "@/samples/clinic";
 import { thirstyTrail } from "@/samples/thirsty";
-import { addCover, addScreens, addSpot, coverEverywhere, cut, duplicateScreen, fitCover, freePlace, moveScreen, newScreen, onPicture, projectText, readProject, removeScreen, setScreen, toAddress, type Trail, validate } from "./trail";
+import { addCover, addScreens, addSpot, coverAt, coverEverywhere, cut, duplicateScreen, fitCover, freePlace, moveScreen, newScreen, onPicture, projectText, readProject, removeScreen, setScreen, toAddress, type Trail, validate } from "./trail";
 
 const picture = "data:image/png;base64,iVBORw0KGgo=";
 const small = (): Trail => ({
@@ -91,12 +91,27 @@ describe("changing a tour", () => {
   });
   it("keeps markers and covers on the picture", () => {
     expect(onPicture(-20, 140)).toEqual({ x: 0.5, y: 99.5 });
-    expect(fitCover({ x: 95, y: -4, w: 30, h: 0 })).toEqual({ x: 70, y: 0, w: 30, h: 1 });
+    expect(fitCover({ x: 95, y: -4, w: 30, h: 0 })).toEqual({ x: 70, y: 0, w: 30, h: 0.2 });
+  });
+  it("puts down covers as flat as a line of text, one below the other", () => {
+    for (const size of [{ w: 1600, h: 1000 }, { w: 1170, h: 2532 }, { w: 900, h: 8000 }]) {
+      const first = coverAt(50, 40, size, "solid");
+      expect(((first.w / 100) * size.w) / ((first.h / 100) * size.h)).toBeCloseTo(5.33, 0);
+      expect(first.y + first.h / 2).toBeCloseTo(40, 1);
+      const second = coverAt(50, 40, size, "solid", [first]);
+      expect(second.y).toBeGreaterThan(first.y + first.h);
+    }
   });
   it("finds a place that no marker takes", () => {
     const taken = [{ x: 50, y: 50 }];
     for (let count = 0; count < 12; count += 1) taken.push(freePlace(taken));
     expect(new Set(taken.map(({ x, y }) => `${x} ${y}`)).size).toBe(taken.length);
+  });
+  it("puts a new marker where a long page is being looked at", () => {
+    const taken: { x: number; y: number }[] = [];
+    for (let count = 0; count < 5; count += 1) taken.push(freePlace(taken, { y: 82, high: 10 }));
+    for (const { y } of taken) expect(Math.abs(y - 82)).toBeLessThan(5);
+    expect(new Set(taken.map(({ x }) => x)).size).toBe(5);
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 import { ArrowDownToLine, ArrowUpToLine, CopyPlus, Crosshair, ImageUp, MoveLeft, MoveRight, Plus, SquareDashed, Trash2 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
-import { type CoverKind, coverKinds, freePlace, isAddress, limits, onPicture, theEnd, toAddress } from "@/engine/trail";
+import { type CoverKind, coverKinds, isAddress, limits, onPicture, theEnd, toAddress } from "@/engine/trail";
 import { goal } from "@/engine/ways";
 import { t } from "@/i18n";
 import { chooseFiles, pictureTypes } from "@/ui/choose";
@@ -141,7 +141,7 @@ export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind;
       <Part
         title={t("Markers")}
         action={
-          <button type="button" className="button" disabled={spots.length >= limits.spots} title={spots.length >= limits.spots ? t("Each stop can have up to 30 markers.") : undefined} onClick={() => tour.addSpot(freePlace(spots))}>
+          <button type="button" className="button" disabled={spots.length >= limits.spots} title={spots.length >= limits.spots ? t("Each stop can have up to 30 markers.") : undefined} onClick={tour.newSpot}>
             <Plus size={18} aria-hidden="true" />
             {t("Add a marker")}
           </button>
@@ -209,10 +209,7 @@ export function StopPanel({ tour, kind, onKind }: { tour: Tour; kind: CoverKind;
             className="button"
             disabled={covers.length >= limits.covers}
             title={covers.length >= limits.covers ? t("Each stop can have up to 30 covers.") : undefined}
-            onClick={() => {
-              tour.setMode("cover");
-              tour.addCover({ x: 40, y: 45, w: 20, h: 6, kind });
-            }}
+            onClick={() => tour.newCover(kind)}
           >
             <SquareDashed size={18} aria-hidden="true" />
             {t("Cover something")}

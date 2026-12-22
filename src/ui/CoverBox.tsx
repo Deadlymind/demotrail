@@ -1,7 +1,9 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react";
 import { coverInk, loadImage, paintCover } from "@/engine/pictures";
+import { isLong } from "@/engine/stage";
 import { type Cover, fitCover } from "@/engine/trail";
+import { moveOn } from "./scroll";
 import "./cover.css";
 
 type Props = {
@@ -42,26 +44,32 @@ function CoverPaint({ cover, src }: { cover: Cover; src: string }) {
 }
 
 const corners = ["nw", "ne", "sw", "se"] as const;
+type Grip = { x: number; y: number; w: number; h: number; cover: Cover; corner: string; stage: HTMLElement | null; scrolled: number };
 
 /** A cover on a picture: drag it, pull its corners, or use the arrow keys. Lives in a box of the picture's size. */
 export function CoverBox({ cover, src, label, selected = false, onSelect, onChange }: Props) {
-  const start = useRef<{ x: number; y: number; w: number; h: number; cover: Cover; corner: string } | null>(null);
+  const start = useRef<Grip | null>(null);
 
   const grab = (event: PointerEvent<HTMLElement>, corner = "") => {
     if (event.button) return;
     event.stopPropagation();
     event.preventDefault();
     onSelect?.();
-    const box = (event.currentTarget.closest("[data-picture]") as HTMLElement).getBoundingClientRect();
-    start.current = { x: event.clientX, y: event.clientY, w: box.width, h: box.height, cover, corner };
+    const own = event.currentTarget.closest(".cover") as HTMLElement;
+    const stage = own.closest<HTMLElement>("[data-preview]");
+    const box = (own.closest("[data-picture]") as HTMLElement).getBoundingClientRect();
+    start.current = { x: event.clientX, y: event.clientY, w: box.width, h: box.height, cover, corner, stage, scrolled: stage?.scrollTop ?? 0 };
     event.currentTarget.setPointerCapture(event.pointerId);
-    (event.currentTarget.closest(".cover") as HTMLElement).focus({ preventScroll: true });
+    own.toggleAttribute("data-held", true);
+    own.focus({ preventScroll: true });
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     const from = start.current;
     if (!from) return;
     event.stopPropagation();
-    const [dx, dy] = [((event.clientX - from.x) / from.w) * 100, ((event.clientY - from.y) / from.h) * 100];
+    if (from.stage) moveOn(from.stage, event.clientY, from.y);
+    const down = event.clientY - from.y + (from.stage?.scrollTop ?? 0) - from.scrolled;
+    const [dx, dy] = [((event.clientX - from.x) / from.w) * 100, (down / from.h) * 100];
     const { x, y, w, h } = from.cover;
     if (!from.corner) return onChange(fitCover({ ...cover, x: x + dx, y: y + dy, w, h }));
     // The opposite corner stays where it is, also when the pull goes past it.
@@ -69,12 +77,16 @@ export function CoverBox({ cover, src, label, selected = false, onSelect, onChan
     const [ay, by] = from.corner.includes("n") ? [Math.max(0, y + dy), y + h] : [y, Math.min(100, y + h + dy)];
     onChange(fitCover({ ...cover, x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) }));
   };
-  const drop = () => {
+  const drop = (event: PointerEvent<HTMLElement>) => {
     start.current = null;
+    event.currentTarget.closest(".cover")?.removeAttribute("data-held");
   };
-  const press = (event: KeyboardEvent) => {
+  const press = (event: KeyboardEvent<HTMLElement>) => {
     const step = event.altKey ? 0.2 : 1;
-    const way = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] }[event.key];
+    // One percent of a long page would be a leap, so there it is one percent of the width.
+    const { width, height } = (event.currentTarget.closest("[data-picture]") as HTMLElement).getBoundingClientRect();
+    const down = isLong({ w: width, h: height }) ? (step * width) / height : step;
+    const way = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, down], ArrowUp: [0, -down] }[event.key];
     if (!way || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     event.stopPropagation();

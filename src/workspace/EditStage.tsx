@@ -11,8 +11,10 @@ import { rtl, t } from "@/i18n";
 import { toast } from "@/kit";
 import { nameOf } from "@/ui/RouteMap";
 import { explain } from "@/ui/problems";
+import { moveOn } from "@/ui/scroll";
 import { useLocale } from "@/use-locale";
 import { playerWords } from "@/words";
+import { useLongPage } from "./useLongPage";
 import type { Tour } from "./useTour";
 
 type Grip = { pin: number; id: number; x: number; y: number; scrolled: number; from: { x: number; y: number }; per: { x: number; y: number }; moved: boolean };
@@ -97,11 +99,7 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
     const held = grip.current;
     if (!held || held.id !== event.pointerId) return;
     const box = event.currentTarget;
-    if (held.moved && held.pin >= 0) {
-      // Near the edge a long page moves on under the marker.
-      const { top, bottom } = box.getBoundingClientRect();
-      box.scrollTop += event.clientY > bottom - 30 ? 16 : event.clientY < top + 30 ? -16 : 0;
-    }
+    if (held.moved && held.pin >= 0) moveOn(box, event.clientY, held.y);
     const [dx, dy] = [event.clientX - held.x, event.clientY - held.y + box.scrollTop - held.scrolled];
     if (!held.moved && Math.hypot(dx, dy) < 5) return;
     held.moved = true;
@@ -140,7 +138,9 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
   };
   const press = (event: KeyboardEvent) => {
     const step = event.shiftKey ? 5 : 1;
-    const way = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] }[event.key];
+    // One percent of a long page would be a leap, so there it is one percent of the width.
+    const down = long ? Math.max(0.1, (step * stop.w) / stop.h) : step;
+    const way = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, down], ArrowUp: [0, -down] }[event.key];
     const index = markOf(event.target);
     const spot = screen?.spots[index];
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -154,18 +154,11 @@ export function EditStage({ tour, near, onWords }: { tour: Tour; near: boolean; 
   const stop = show?.stops[at];
   // A page captured from top to bottom keeps its width here and scrolls to the marker that is chosen.
   const long = !!stop && !near && isLong(stop);
-  const height = screen?.spots[Math.max(pin, 0)]?.y ?? 0;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another stop or marker can be at the same height
-  useEffect(() => {
-    const box = room.current;
-    if (!box || !long || grip.current) return;
-    const y = (height / 100) * box.scrollHeight;
-    if (y < box.scrollTop + 24 || y > box.scrollTop + box.clientHeight - 24) box.scrollTop = y - box.clientHeight / 2;
-  }, [long, at, pin, height]);
+  const remember = useLongPage(room, tour, { ready: long, chosen: screen?.spots[pin]?.y, first: screen?.spots[0]?.y ?? 0, isHeld: () => !!grip.current });
   const style = { "--ratio": stop ? stop.h / stop.w : 0.6, "--dt-font": trail.letters ? "var(--type)" : undefined } as CSSProperties;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a pad for the pointer; from the keyboard, the markers in it and the panel do the same
-    <div ref={room} className="edit-stage" style={style} data-preview="" data-ready={ready || undefined} data-near={near || undefined} data-long={long || undefined} onPointerDownCapture={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={click} onDoubleClick={follow} onKeyDownCapture={press}>
+    <div ref={room} className="edit-stage" style={style} data-preview="" data-ready={ready || undefined} data-near={near || undefined} data-long={long || undefined} onScroll={remember} onPointerDownCapture={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={click} onDoubleClick={follow} onKeyDownCapture={press}>
       <style href="dt-player" precedence="default">
         {playerCss}
       </style>

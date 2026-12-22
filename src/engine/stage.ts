@@ -79,7 +79,8 @@ export function makeStage() {
   /**
    * Finds a place for a sign of this size. One marker: beside it, pointing at
    * it, on the side where it covers the least of the picture. Several markers
-   * or none: in a corner or at an edge, away from all of them.
+   * or none: beside the picture, in a corner or at an edge, away from all of
+   * them. Without a marker it is a caption and prefers the lower edge.
    */
   function place(room: Box, picture: Box, markers: readonly Point[], w: number, h: number, gap: number): Stand {
     const inside = (left: number, top: number): Box => {
@@ -103,8 +104,12 @@ export function makeStage() {
         return { left: best.box.left, top: best.box.top, side: best.side, tip: upright ? clamp(y - best.box.top, 14, h - 14) : clamp(x - best.box.left, 22, w - 22) };
       }
     }
-    const [middle, centre] = [(room.left + room.right - w) / 2, (room.top + room.bottom - h) / 2];
-    const corners = [inside(room.left, centre), inside(room.right, centre), inside(room.left, room.bottom), inside(room.right, room.bottom), inside(middle, room.bottom), inside(room.left, room.top), inside(room.right, room.top), inside(middle, room.top)];
+    // Next to the picture when there is room, not at the far end of a wide screen.
+    const [left, middle, right] = [picture.left - gap / 2 - w, (room.left + room.right - w) / 2, picture.right + gap / 2];
+    const beside = [left, right].map((x) => inside(x, (room.top + room.bottom - h) / 2));
+    const [below, above] = [room.bottom, room.top].map((y) => [left, right, middle].map((x) => inside(x, y)));
+    const isCaption = !markers.length && beside.every((box) => overlap(box, picture) > 0);
+    const corners = isCaption ? [...below, ...beside, ...above] : [...beside, ...below, ...above];
     const cost = (box: Box) => overlap(box, picture) + markers.reduce((sum, { x, y }) => sum + 60 * overlap(box, { left: x - gap, right: x + gap, top: y - gap, bottom: y + gap }), 0);
     const best = corners.reduce((one, other) => (cost(other) < cost(one) - 1 ? other : one));
     return { left: best.left, top: best.top, side: "none", tip: 0 };
@@ -152,7 +157,7 @@ export function makeStage() {
     let stand: Stand | null = null;
     if (signH && narrow) stand = { left: 0, top: top + h + edge + 10 * unit + deep, side: count === 1 ? "bottom" : "none", tip: count ? clamp(points[0].x, 24 * unit, width - 24 * unit) : 0 };
     else if (signH && look === "subtitles") stand = { left: (width - signW) / 2, top: Math.min(height - signH - 12 * unit, top + h - signH - 24 * unit), side: "none", tip: 0 };
-    else if (signH) stand = place({ left: 8 * unit, top: 8 * unit, right: width - 8 * unit, bottom: height - 8 * unit }, box, points, signW, signH, 52 * unit);
+    else if (signH) stand = place({ left: 8 * unit, top: 8 * unit, right: width - 8 * unit, bottom: height - 8 * unit }, { ...box, top: top - bar }, points, signW, signH, 52 * unit);
     return { ...box, w, h, bar, edge, narrow, cropped, to, points, stand, signW, signH };
   }
 

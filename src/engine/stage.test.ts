@@ -40,6 +40,18 @@ describe("the sign", () => {
     const { left, top } = place({ left: 0, top: 0, right: 1000, bottom: 600 }, { left: 100, top: 50, right: 900, bottom: 550 }, markers, 260, 120, 40);
     for (const { x, y } of markers) expect(x > left && x < left + 260 && y > top && y < top + 120).toBe(false);
   });
+  it("stands right beside a slim picture on a wide screen", () => {
+    const { stand, left, right } = arrange({ ...scene, width: 1800, frame: "Phone", stop: { w: 390, h: 844, spots: [] } });
+    if (!stand) throw new Error("no sign");
+    const gap = Math.min(Math.abs(left - stand.left - scene.signW), Math.abs(stand.left - right));
+    expect(gap).toBeLessThan(40);
+  });
+  it("is a caption at the lower edge when there is no marker and no room beside the picture", () => {
+    const { stand, top, bottom } = arrange({ ...scene, stop: { ...stop, spots: [] } });
+    if (!stand) throw new Error("no sign");
+    expect(stand.side).toBe("none");
+    expect(stand.top).toBeGreaterThan(top + (bottom - top) / 2);
+  });
   it("goes below the picture on a phone", () => {
     const layout = arrange({ ...scene, width: 390, height: 600, signW: 390 });
     expect(signRoom(390, "signpost")).toBe(390);

@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { knownSize, readPicture, readScreens, titleOf } from "@/engine/pictures";
-import { addCover, addScreens, addSpot, type Cover, coverEverywhere, duplicateScreen, freePlace, fresh, limits, moveScreen, newId, readProject, removeCover, removeScreen, removeSpot, type Screen, setCover, setScreen, setSpot, type Spot, type Trail, TrailError } from "@/engine/trail";
+import { isLong } from "@/engine/stage";
+import { addCover, addScreens, addSpot, type Cover, type CoverKind, coverAt, coverEverywhere, duplicateScreen, freePlace, fresh, limits, moveScreen, newId, type Part, readProject, removeCover, removeScreen, removeSpot, type Screen, setCover, setScreen, setSpot, type Spot, type Trail, TrailError } from "@/engine/trail";
 import { goal } from "@/engine/ways";
 import { readOwn } from "@/home/tour";
 import { t } from "@/i18n";
@@ -170,6 +171,16 @@ export function useTour() {
   };
 
   const select = (next: number, more: Partial<Place> = {}) => setPlace({ at: next, pin: -1, cover: -1, ...more });
+  const putSpot = (spot: Partial<Spot> & { x: number; y: number }) => {
+    if (screen && change((now) => addSpot(now, at, { label: "", target: "", ...spot }))) select(at, { pin: screen.spots.length });
+  };
+  const putCover = (one: Cover) => {
+    if (screen && change((now) => addCover(now, at, one))) select(at, { cover: screen.covers.length });
+  };
+  /** The stages tell which part of a long page is being looked at. Every other picture is seen as a whole. */
+  const seen = useRef<Part & { at: number }>({ at: -1, y: 50, high: 100 });
+  const size = () => (screen && knownSize(screen.src)) ?? { w: 16, h: 10 };
+  const inView = (): Part => (isLong(size()) && seen.current.at === at ? seen.current : { y: 50, high: 100 });
 
   const actions = {
     select,
@@ -180,9 +191,10 @@ export function useTour() {
     look: (part: Partial<Trail>, label?: string) => change((now) => ({ ...now, ...part }), label),
     editScreen: (part: Partial<Screen>, label?: string) => change((now) => setScreen(now, at, part), label && `${label} ${screen?.id}`),
 
-    addSpot(spot: Partial<Spot> & { x: number; y: number }) {
-      if (!screen) return;
-      if (change((now) => addSpot(now, at, { label: "", target: "", ...spot }))) select(at, { pin: screen.spots.length });
+    addSpot: putSpot,
+    /** Without a place for it: where there is room, to be moved from there. */
+    newSpot() {
+      if (screen) putSpot(freePlace(screen.spots, inView()));
     },
     editSpot: (index: number, part: Partial<Spot>, label?: string) => change((now) => setSpot(now, at, index, part), label && `${label} ${screen?.id} ${index}`),
     /** The first marker shows the main way, so this one goes to the front. */
@@ -195,9 +207,10 @@ export function useTour() {
       change((now) => removeSpot(now, at, index));
       select(at);
     },
-    addCover(one: Cover) {
-      if (!screen) return;
-      if (change((now) => addCover(now, at, one))) select(at, { cover: screen.covers.length });
+    addCover: putCover,
+    newCover(kind: CoverKind) {
+      setMode("cover");
+      if (screen) putCover(coverAt(50, inView().y, size(), kind, screen.covers));
     },
     editCover: (index: number, part: Partial<Cover>, label?: string) => change((now) => setCover(now, at, index, part), label && `${label} ${screen?.id} ${index}`),
     removeCover(index: number) {
@@ -294,6 +307,6 @@ export function useTour() {
     },
   };
 
-  return { trail, at, screen, pin, cover, mode, open, busy, untouched, keeping, draft, canUndo: history.canUndo, canRedo: history.canRedo, ...actions };
+  return { trail, at, screen, pin, cover, mode, open, busy, untouched, keeping, draft, canUndo: history.canUndo, canRedo: history.canRedo, seen, ...actions };
 }
 export type Tour = ReturnType<typeof useTour>;

@@ -66,7 +66,7 @@ function sitter(): string {
   const nora = `${dot(742, 236, 62, pots.lilac)}<path d="M700 262C690 190 794 190 784 262C790 292 694 292 700 262Z" fill="#5a3325"/>${dot(742, 238, 32, "#f3c6a5")}<path d="M688 296C692 262 792 262 796 296A62 62 0 0 1 688 296Z" fill="${green.deep}"/><path d="M712 232C716 204 768 204 772 232C760 222 730 220 712 232Z" fill="#5a3325"/>${dot(731, 240, 3.5, "#3b2018")}${dot(753, 240, 3.5, "#3b2018")}${stroke("M732 252Q742 260 752 252", "#3b2018", 3)}`;
   return shell(
     2,
-    `${lines(82, 190, t("You are away for 12 days"), 300, { size: 40, weight: 700, leading: 1.12 })}${days}${box(640, 130, 500, 560, 22, "#ffffff", `stroke="#cfe0c6" stroke-width="2"`)}${nora}${line(830, 230, "Nora", { size: 44, weight: 700 })}${line(830, 266, t("Plant sitter"), { size: 22, most: 280 })}${lines(684, 358, t("She waters all five on Mondays and Thursdays."), 420, { size: 23 })}${line(684, 446, t("Phone"), { size: 19, most: 400 })}${line(684, 484, phone, { size: 26, weight: 700 })}${line(684, 540, t("Key: under the third pot"), { size: 23, most: 420 })}${button(684, 588, 412, 78, t("Send her the plan"))}`,
+    `${lines(82, 190, t("You are away for 12 days"), 300, { size: 40, weight: 700, leading: 1.12 })}${days}${box(640, 130, 500, 560, 22, "#ffffff", `stroke="#cfe0c6" stroke-width="2"`)}${nora}${line(830, 230, "Nora", { size: 44, weight: 700 })}${line(830, 266, t("Plant sitter"), { size: 22, most: 280 })}${lines(684, 358, t("She waters all five on Mondays and Thursdays."), 420, { size: 23 })}${line(684, 446, t("Phone number"), { size: 19, most: 400 })}${line(684, 484, phone, { size: 26, weight: 700 })}${line(684, 540, t("Key: under the third pot"), { size: 23, most: 420 })}${button(684, 588, 412, 78, t("Send her the plan"))}`,
   );
 }
 

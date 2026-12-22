@@ -117,11 +117,21 @@ const tenth = (value: number): number => Math.round(value * 10) / 10;
 /** Keeps a marker on the picture. */
 export const onPicture = (x: number, y: number): { x: number; y: number } => ({ x: clamp(tenth(x), 0.5, 99.5), y: clamp(tenth(y), 0.5, 99.5) });
 
-/** Keeps a cover on the picture and big enough to take hold of. */
+const hundredth = (value: number): number => Math.round(value * 100) / 100;
+/** Keeps a cover on the picture and big enough to take hold of. On a long page a line of text is less than half a percent high. */
 export function fitCover<T extends { x: number; y: number; w: number; h: number }>(cover: T): T {
-  const w = clamp(tenth(cover.w), 1, 100);
-  const h = clamp(tenth(cover.h), 1, 100);
-  return { ...cover, w, h, x: tenth(clamp(cover.x, 0, 100 - w)), y: tenth(clamp(cover.y, 0, 100 - h)) };
+  const w = clamp(hundredth(cover.w), 0.5, 100);
+  const h = clamp(hundredth(cover.h), 0.2, 100);
+  return { ...cover, w, h, x: hundredth(clamp(cover.x, 0, 100 - w)), y: hundredth(clamp(cover.y, 0, 100 - h)) };
+}
+
+/** A cover of a handy size around this point: as flat as a line of text, and beside those that are there already. */
+export function coverAt(x: number, y: number, size: { w: number; h: number }, kind: CoverKind, taken: readonly Cover[] = []): Cover {
+  const w = size.h > size.w ? 36 : 20;
+  const h = (w * 0.1875 * size.w) / size.h;
+  const cover = { x: x - w / 2, y: y - h / 2, w, h, kind };
+  while (taken.some((one) => Math.abs(one.x - cover.x) < 1 && Math.abs(one.y - cover.y) < h)) cover.y += h * 1.4;
+  return fitCover(cover);
 }
 
 /** Cuts a text without leaving half a character behind. */
@@ -231,10 +241,13 @@ export function addSpot(trail: Trail, at: number, spot: Spot): Trail {
   return setScreen(trail, at, { spots: [...trail.screens[at].spots, { ...spot, ...onPicture(spot.x, spot.y) }] });
 }
 
-/** A place on the picture where no other marker is. */
-export function freePlace(spots: readonly { x: number; y: number }[]): { x: number; y: number } {
-  const places = [50, 30, 70, 10, 90].flatMap((x) => [50, 30, 70, 14, 86].map((y) => ({ x, y })));
-  return places.find(({ x, y }) => spots.every((spot) => Math.hypot(spot.x - x, spot.y - y) > 12)) ?? { x: 50, y: 50 };
+/** The part of a picture that is being looked at: its middle and its height, in percent. */
+export type Part = { y: number; high: number };
+
+/** A place where no other marker is, in the part of the picture that is seen. */
+export function freePlace(spots: readonly { x: number; y: number }[], { y: middle, high }: Part = { y: 50, high: 100 }): { x: number; y: number } {
+  const places = [50, 30, 70, 10, 90].flatMap((x) => [0, -0.2, 0.2, -0.36, 0.36].map((row) => onPicture(x, middle + row * high)));
+  return places.find(({ x, y }) => spots.every((spot) => Math.hypot(spot.x - x, spot.y - y) > 12)) ?? onPicture(50, middle);
 }
 
 export const removeSpot = (trail: Trail, at: number, pin: number): Trail => setScreen(trail, at, { spots: trail.screens[at].spots.filter((_, index) => index !== pin) });

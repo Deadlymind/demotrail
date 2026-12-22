@@ -1,10 +1,12 @@
 "use client";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { type Size, sizeOf } from "@/engine/pictures";
+import { knownSize, type Size, sizeOf } from "@/engine/pictures";
 import { isLong } from "@/engine/stage";
-import { type Cover, type CoverKind, clamp, fitCover } from "@/engine/trail";
+import { type Cover, type CoverKind, clamp, coverAt, fitCover } from "@/engine/trail";
 import { t } from "@/i18n";
 import { CoverBox } from "@/ui/CoverBox";
+import { moveOn } from "@/ui/scroll";
+import { useLongPage } from "./useLongPage";
 import type { Tour } from "./useTour";
 
 /** The original picture with the covers on it. Dragging over a free place makes a new one. */
@@ -13,9 +15,9 @@ export function CoverStage({ tour, kind }: { tour: Tour; kind: CoverKind }) {
   const src = screen?.src ?? "";
   const room = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState<Size | null>(null);
-  const [size, setSize] = useState<Size | null>(null);
+  const [measured, setMeasured] = useState<{ src: string; size: Size } | null>(null);
   const [draft, setDraft] = useState<Cover | null>(null);
-  const start = useRef<{ id: number; x: number; y: number } | null>(null);
+  const start = useRef<{ id: number; x: number; y: number; clientY: number; letsGo: boolean } | null>(null);
 
   useEffect(() => {
     if (!room.current) return;
@@ -25,11 +27,12 @@ export function CoverStage({ tour, kind }: { tour: Tour; kind: CoverKind }) {
   }, []);
   useEffect(() => {
     let active = true;
-    if (src) void sizeOf(src).then((found) => active && setSize(found), () => undefined);
+    if (src) void sizeOf(src).then((size) => active && setMeasured({ src, size }), () => undefined);
     return () => {
       active = false;
     };
   }, [src]);
+  const size = measured?.src === src ? measured.size : knownSize(src);
 
   const placeOf = (event: PointerEvent) => {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -38,13 +41,14 @@ export function CoverStage({ tour, kind }: { tour: Tour; kind: CoverKind }) {
   const begin = (event: PointerEvent<HTMLElement>) => {
     if (event.button || start.current) return;
     event.preventDefault();
-    start.current = { id: event.pointerId, ...placeOf(event) };
+    start.current = { id: event.pointerId, clientY: event.clientY, letsGo: chosen >= 0, ...placeOf(event) };
     event.currentTarget.setPointerCapture(event.pointerId);
     if (chosen >= 0) tour.select(tour.at);
   };
   const pull = (event: PointerEvent<HTMLElement>) => {
     const from = start.current;
     if (from?.id !== event.pointerId) return;
+    if (room.current) moveOn(room.current, event.clientY, from.clientY);
     const to = placeOf(event);
     setDraft({ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y), kind });
   };
@@ -52,29 +56,32 @@ export function CoverStage({ tour, kind }: { tour: Tour; kind: CoverKind }) {
     const from = start.current;
     start.current = null;
     setDraft(null);
-    if (from?.id !== event.pointerId || event.type === "pointercancel") return;
-    // A click without a pull puts down a cover of a handy size.
-    const isPull = draft && draft.w > 0.8 && draft.h > 0.8;
-    if (isPull) tour.addCover(fitCover(draft));
-    else if (chosen < 0) tour.addCover(fitCover({ x: from.x - 10, y: from.y - 3, w: 20, h: 6, kind }));
+    if (!size || from?.id !== event.pointerId || event.type === "pointercancel") return;
+    const { width, height } = event.currentTarget.getBoundingClientRect();
+    const [wide, high] = draft ? [(draft.w / 100) * width, (draft.h / 100) * height] : [0, 0];
+    const usual = coverAt(from.x, from.y, size, kind);
+    // Pulled along a line as with a pen, a cover gets the height of the line. A click puts down
+    // a small one, unless it was meant to let go of another.
+    if (draft && Math.max(wide, high) > 8) tour.addCover(fitCover({ ...draft, ...(high > 6 ? {} : { y: usual.y, h: usual.h }), ...(wide > 6 ? {} : { x: usual.x, w: usual.w }) }));
+    else if (!from.letsGo) tour.addCover(usual);
   };
 
   // A long page is shown in its full width and scrolls. Everything else fits.
   const fit = space && size ? Math.min(space.w / size.w, space.h / size.h) : 0;
-  const scale = space && size && isLong(size) ? Math.max(fit, Math.min(space.w, 720) / size.w) : fit;
-  const height = screen?.covers[chosen]?.y;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a cover that is being dragged must not move the page under it
-  useEffect(() => {
-    const box = room.current;
-    if (!box || height === undefined || !scale) return;
-    const y = (height / 100) * box.scrollHeight;
-    if (y < box.scrollTop || y > box.scrollTop + box.clientHeight - 40) box.scrollTop = y - box.clientHeight / 2;
-  }, [chosen, tour.at, !scale]);
+  const long = !!space && !!size && isLong(size);
+  const scale = long ? Math.max(fit, Math.min(space.w, 720) / size.w) : fit;
+  const one = screen?.covers[chosen];
+  const remember = useLongPage(room, tour, {
+    ready: long,
+    chosen: one && one.y + one.h / 2,
+    first: screen?.covers[0]?.y ?? 0,
+    isHeld: () => !!start.current || !!room.current?.querySelector("[data-held]"),
+  });
   return (
-    <div ref={room} className="cover-stage" data-preview="">
+    <div ref={room} className="cover-stage" data-preview="" onScroll={remember}>
       {screen && size && scale ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: a pad for the pointer; the panel adds covers from the keyboard
-        <div className="cover-picture" data-picture="" style={{ width: size.w * scale, height: size.h * scale }} onPointerDown={begin} onPointerMove={pull} onPointerUp={end} onPointerCancel={end}>
+        <div className="cover-picture" data-picture="" data-long={long || undefined} style={{ width: size.w * scale, height: size.h * scale }} onPointerDown={begin} onPointerMove={pull} onPointerUp={end} onPointerCancel={end}>
           {/* biome-ignore lint/performance/noImgElement: the visitor's own picture, already on this device */}
           <img src={src} alt={t("The picture without covers")} draggable={false} />
           {screen.covers.map((cover, index) => (

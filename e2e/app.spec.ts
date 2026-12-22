@@ -124,6 +124,13 @@ test("the whole tour travels in one file that needs nothing else", async ({ page
   await reader.setViewportSize(sizes.phone);
   await reader.waitForTimeout(400);
   await shoot(reader, "app-exported-phone");
+  // The last stop has no marker, so its sign is a caption.
+  await reader.setViewportSize(sizes.desktop);
+  await reader.keyboard.press("ArrowRight");
+  await reader.keyboard.press("ArrowRight");
+  await expect(reader.locator(".dt-count")).toHaveText("5 of 5");
+  await reader.waitForTimeout(1300);
+  await shoot(reader, "app-exported-end");
   expect(asked).toEqual(["https://reader.example/tour.html"]);
   expect(problems.filter((problem) => !problem.includes("favicon"))).toEqual([]);
 });
@@ -319,6 +326,7 @@ test("the code for a website, and one stop as a picture", async ({ page }) => {
   await turn(page, /^Your website/);
   await expect(page.getByRole("button", { name: "Copy the code" })).toBeDisabled();
   await page.getByLabel("Address of the HTML file").fill("example.com/tour.html");
+  await settle(page);
   await shoot(page, "app-embed");
   await page.getByRole("button", { name: "Copy the code" }).click();
   const code = await page.evaluate(() => navigator.clipboard.readText());
@@ -454,6 +462,9 @@ test("tall, long and tiny pictures find their place", async ({ page }) => {
       const glass = await page.locator(".edit-stage .dt-glass").boundingBox();
       expect(glass?.width).toBeGreaterThan(600);
       expect(glass?.height).toBeGreaterThan(2800);
+      await page.getByRole("slider", { name: "Down" }).fill("60");
+      await page.waitForTimeout(300);
+      await expect(page.locator(markers)).toBeInViewport();
     }
     await shoot(page, `app-size-${name}`);
     await page.keyboard.press("Escape");
@@ -463,8 +474,39 @@ test("tall, long and tiny pictures find their place", async ({ page }) => {
   await page.locator(".strip-name", { hasText: "long page" }).click();
   await page.getByRole("button", { name: "Cover something" }).click();
   await expect(page.locator(".cover")).toBeInViewport();
-  await page.waitForTimeout(300);
+  expect((await page.locator(".cover").boundingBox())?.height, "as flat as a line of text").toBeLessThan(60);
+  // Further down the page, a pull along a line covers that line.
+  const pad = await page.locator(".cover-stage").boundingBox();
+  if (!pad) throw new Error("no picture");
+  await page.mouse.move(pad.x + 160, pad.y + 60);
+  await page.mouse.wheel(0, 700);
+  await page.waitForTimeout(400);
+  await page.mouse.down();
+  await page.mouse.move(pad.x + 400, pad.y + 62, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator(".cover")).toHaveCount(2);
+  const line = await page.locator(".cover").nth(1).boundingBox();
+  expect(line?.width).toBeCloseTo(240, -1);
+  expect(line?.height).toBeGreaterThan(20);
+  expect(line?.height).toBeLessThan(60);
   await shoot(page, "app-size-long-cover");
+  // A click beside a chosen cover lets go of it and does not add another one.
+  await page.mouse.click(pad.x + 200, pad.y + 200);
+  await expect(page.locator(".cover[data-selected]")).toHaveCount(0);
+  await expect(page.locator(".cover")).toHaveCount(2);
+  // Markers and covers show the same part of the page.
+  const part = (stage: string) => page.locator(stage).evaluate((box) => (box.scrollTop + box.clientHeight / 2) / box.scrollHeight);
+  const before = await part(".cover-stage");
+  await turn(page, "Markers");
+  await page.waitForTimeout(400);
+  expect(Math.abs((await part(".edit-stage")) - before)).toBeLessThan(0.03);
+  await page.locator("body").press("n");
+  await expect(page.locator(markers)).toHaveCount(2);
+  await page.waitForTimeout(300);
+  expect(Math.abs((await part(".edit-stage")) - before), "a new marker is put where one is looking").toBeLessThan(0.03);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(markers)).toHaveCount(1);
+  await page.locator(".strip-name", { hasText: "phone" }).click();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(1300);
   await shoot(page, "app-size-play");
@@ -479,6 +521,17 @@ test("tall, long and tiny pictures find their place", async ({ page }) => {
   await page.waitForTimeout(200);
   expect((await player.locator(".dt-glass").boundingBox())?.width).toBeLessThan(200);
   await shoot(page, "app-size-play-whole");
+  // The film goes the same way: at the second stop it moves along the page.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await turn(page, /^Video/);
+  const moment = page.getByRole("slider", { name: "Moment" });
+  await expect(moment).toBeEnabled();
+  for (const [name, second] of [["change", "6.2"], ["there", "8"]]) {
+    await moment.fill(second);
+    await page.waitForTimeout(150);
+    await shoot(page, `app-size-film-${name}`);
+  }
 });
 
 test("other languages and the end of the road", async ({ page }) => {

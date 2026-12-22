@@ -449,7 +449,7 @@ export function makePlayer(stage: Stage, ways: Ways) {
       if (moving) run();
       else settle();
       // Whoever follows with the keyboard stays on the marker, or starts at the first one of the next stop.
-      if (held >= 0) ((moving ? null : marks.children[held]) ?? (marks.firstElementChild as HTMLElement | null) ?? { focus: () => undefined }).focus({ preventScroll: true });
+      if (held >= 0) ((marks.children[moving ? 0 : held] ?? marks.firstElementChild) as HTMLElement | null)?.focus({ preventScroll: true });
       for (const index of ways.ahead(show.stops, at).slice(1, 3)) new win.Image().src = show.stops[index].src;
       options.onChange?.(state());
     }

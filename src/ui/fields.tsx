@@ -39,7 +39,7 @@ export function Range({ label, value, min, max, step = 1, unit, note, onChange }
 export function Toggle({ label, note, checked, onChange }: { label: string; note?: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="toggle">
-      <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} />
+      <input type="checkbox" role="switch" aria-checked={checked} checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} />
       <i aria-hidden="true" />
       <span>
         {label}

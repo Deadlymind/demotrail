@@ -203,6 +203,45 @@ test("the map shows forks and puts right what is broken", async ({ page }) => {
   await expect.poll(() => map.locator(".map-report li").count()).toBeLessThan(before);
 });
 
+test("a road is drawn on the map by pulling it to another stop", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Tours" }).click();
+  await page.getByRole("button", { name: /The plant clinic/ }).click();
+  await turn(page, /^Map/);
+  const knobs = page.locator(".map-knob");
+  await expect(page.locator(".map-stop")).toHaveCount(9);
+  await settle(page);
+  const [roads, pins] = [await knobs.count(), await page.locator(".pins li").count()];
+  const handle = await middle(page.locator(".map-handle"));
+  const last = await middle(page.locator('[data-stop="8"] .map-plate'));
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move((handle.x + last.x) / 2, last.y + 90, { steps: 5 });
+  await page.mouse.move(last.x, last.y, { steps: 5 });
+  await expect(page.locator('[data-stop="8"][data-over]')).toBeVisible();
+  await shoot(page, "app-map-pull");
+  await page.mouse.up();
+  await expect(knobs).toHaveCount(roads + 1);
+  await expect(page.locator(".pins li")).toHaveCount(pins + 1);
+  await expect(page.locator(".pins li[data-open]")).toContainText("All better");
+  await expect(page.locator('.map-lines [data-state="chosen"]')).toHaveCount(1);
+  // Let go over nothing, and nothing happens.
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 40, handle.y + 60, { steps: 4 });
+  await page.mouse.up();
+  await expect(knobs).toHaveCount(roads + 1);
+  // A line belongs to a marker: clicking it opens that one.
+  await page.getByRole("button", { name: "Road from Yellow leaves to Too much water" }).click();
+  await expect(page.locator(".strip [aria-current]")).toContainText("Yellow leaves");
+  await expect(page.locator(".pins li[data-open]")).toHaveCount(1);
+  // The arrow keys walk from stop to stop.
+  await page.locator('[data-stop="1"]').focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('[data-stop="2"]')).toBeFocused();
+  await expect(page.locator(".strip [aria-current]")).toContainText("Too much water");
+});
+
 test("closing the tab loses nothing, and forgetting is real", async ({ page }) => {
   await open(page);
   await page.getByLabel("Title", { exact: true }).fill("Kept for tomorrow");
@@ -410,6 +449,78 @@ test("the notes stay with the presenter", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(theatre).toBeHidden();
   await expect.poll(() => second.isClosed()).toBe(true);
+});
+
+test("everything on the home page is the real thing", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  await page.goto("/");
+  const mark = page.locator(".hero .dt-mark").first();
+  await expect(mark).toBeVisible();
+  await settle(page, 1200);
+  // Through the tour by its markers, then a marker of one's own.
+  for (const title of ["The pointer leads", "One thing at a time", "Cover what is private", "Put up your own"]) {
+    await mark.click();
+    await expect(page.locator(".hero .dt-title").first()).toHaveText(title);
+    await page.waitForTimeout(1200);
+  }
+  const glass = await page.locator(".hero .dt-glass").boundingBox();
+  if (!glass) throw new Error("no picture");
+  await page.mouse.click(glass.x + glass.width * 0.3, glass.y + glass.height * 0.4);
+  await page.getByLabel("What does your sign say?").fill("Mind the cat");
+  await page.waitForTimeout(1200);
+  await expect(page.locator(".hero .dt-title").first()).toHaveText("Mind the cat");
+  const put = await middle(mark);
+  expect(Math.abs(put.x - (glass.x + glass.width * 0.3))).toBeLessThan(4);
+
+  // A closed road, and who gets lost.
+  const news = page.locator(".fork-news");
+  await expect(news).toContainText("lead from the start to the end");
+  await page.getByRole("button", { name: "Close the road from Reception to Spots" }).click();
+  await expect(news).toContainText("Nobody gets to see");
+  await expect(news).toContainText("Spots");
+  await shoot(page, "app-home-fork");
+  await page.getByRole("button", { name: "Open all roads" }).click();
+  await expect(news).not.toContainText("Nobody gets to see");
+
+  // The cover over the number, as it will be in the file.
+  const picture = page.locator(".private-picture img");
+  await picture.scrollIntoViewIfNeeded();
+  const [box, cover] = [await picture.boundingBox(), await middle(page.locator(".private .cover"))];
+  if (!box) throw new Error("no picture");
+  await expect(page.locator(".glass")).toContainText("The number is still in it");
+  await page.mouse.move(cover.x, cover.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6575, box.y + box.height * 0.633, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator(".glass")).toContainText("no number");
+  await page.getByRole("radio", { name: "Pixels" }).click();
+  await page.waitForTimeout(500);
+  await shoot(page, "app-home-private");
+
+  // The three boards make a file, a code and a film, with the visitor's marker in them.
+  const boards = page.locator(".board");
+  await boards.first().scrollIntoViewIfNeeded();
+  const file = boards.nth(0).getByRole("button", { name: /^Download, / });
+  await expect(file).toBeEnabled({ timeout: 20_000 });
+  const { name, bytes } = await saved(page, () => file.click());
+  expect(name).toBe("Follow the signs.html");
+  expect(bytes.toString("utf8")).toContain("Mind the cat");
+  await boards.nth(1).getByRole("button", { name: "Copy the code" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("<iframe");
+  await boards.nth(2).getByRole("button", { name: "Make the video" }).click();
+  await expect(boards.nth(2).locator("video")).toBeVisible({ timeout: 90_000 });
+  const film = await saved(page, () => boards.nth(2).getByRole("button", { name: /^Download, / }).click());
+  expect(film.bytes.length).toBeGreaterThan(100_000);
+  await page.waitForTimeout(400);
+  await shoot(page, "app-home-places");
+
+  // One's own marker leads on, like all the others: into the editor.
+  await mark.scrollIntoViewIfNeeded();
+  await mark.click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Mind the cat");
+  await expect(page.locator(markers)).toHaveCount(1);
+  expect(problems).toEqual([]);
 });
 
 test("from the home page to the editor with nothing but the keyboard", async ({ page }) => {

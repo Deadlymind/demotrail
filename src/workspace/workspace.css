@@ -608,7 +608,7 @@
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
-  hyphens: auto;
+  hyphens: manual;
   overflow-wrap: break-word;
 }
 .themes input {

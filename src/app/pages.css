@@ -436,7 +436,7 @@
   .wardrobe li {
     font-size: 14px;
     overflow-wrap: anywhere;
-    hyphens: auto;
+    hyphens: manual;
   }
   .walk .dt-main {
     padding-inline: 14px;

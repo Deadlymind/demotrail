@@ -183,6 +183,14 @@
   line-height: 1.2;
   text-align: center;
 }
+.wardrobe li > * {
+  min-width: 0;
+}
+/* The keys of the tour in one piece: the player makes room for them by itself. */
+.dt .dt-main {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
 .wardrobe .sample {
   width: 100%;
   border-radius: 8px;
@@ -418,5 +426,19 @@
   .barrier::before {
     top: 36px;
     height: 36px;
+  }
+}
+
+@media (max-width: 350px) {
+  .wardrobe {
+    gap: 14px 10px;
+  }
+  .wardrobe li {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .walk .dt-main {
+    padding-inline: 14px;
   }
 }

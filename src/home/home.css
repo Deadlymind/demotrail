@@ -682,3 +682,10 @@
     width: 100%;
   }
 }
+
+@media (max-width: 350px) {
+  .last .button {
+    padding-inline: 10px;
+    overflow-wrap: normal;
+  }
+}

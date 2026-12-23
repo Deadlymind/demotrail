@@ -442,9 +442,10 @@
 }
 .part > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
 }
 .part h3 {
   padding-top: 4px;
@@ -1458,6 +1459,11 @@ html:has(.export[open]) {
     width: 100%;
     justify-content: center;
     padding-inline: 6px;
+    line-height: 1.1;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: normal;
+    hyphens: manual;
   }
   .work[data-mode="markers"] .stage {
     height: auto;
@@ -1558,15 +1564,18 @@ html:has(.export[open]) {
     z-index: 6;
     bottom: 0;
     order: 7;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
     width: 100%;
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
     border-top: 2px solid var(--line);
     background: var(--sheet);
   }
+  /* Two halves, but a long word such as “Herunterladen” takes some room from the other. */
   .bar-out .button {
+    flex: 1 1 calc(50% - 4px);
+    min-width: max-content;
     min-height: 50px;
+    padding-inline: 10px;
+    white-space: nowrap;
   }
   /* Messages stand above the bar. */
   html:has(.bar-out) {
@@ -1653,5 +1662,16 @@ html:has(.export[open]) {
   }
   .strip-field[data-note] {
     --note: 134px;
+  }
+}
+
+/* The smallest phones: words before symbols. */
+@media (max-width: 350px) {
+  .modes span > svg {
+    display: none;
+  }
+  .bar-out .button {
+    gap: 6px;
+    font-size: 15px;
   }
 }

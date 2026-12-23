@@ -346,3 +346,18 @@
     font-size: 33px;
   }
 }
+
+/* The name of the colour field stays whole on phones. */
+@media (max-width: 730px) {
+  html:not([lang="en"]) .demotrail .dt-bottom {
+    grid-template-columns: minmax(0, 1fr) 24px 24px minmax(0, 1fr);
+  }
+  html[lang="de"] .demotrail .dt-bottom {
+    grid-template-columns: minmax(0, 1fr) 32px 32px minmax(0, 1fr);
+  }
+}
+@media (max-width: 345px) {
+  html[lang="de"] .demotrail .dt-bottom label {
+    font-size: 12px;
+  }
+}

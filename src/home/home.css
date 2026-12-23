@@ -102,6 +102,12 @@
   font-weight: 600;
   line-height: 1.2;
 }
+/* Six names share the line, and none is torn: "znacznikiem" uses the gap to its neighbour. */
+html:not([lang="en"]) .hero-line li button {
+  padding-inline-end: 6px;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
 .hero-line li i {
   width: 30px;
   height: 30px;

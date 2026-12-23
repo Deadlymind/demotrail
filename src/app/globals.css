@@ -345,6 +345,9 @@
   html:not([lang="en"]) .site-hero h1 {
     font-size: 33px;
   }
+  html[lang="nl"] .site-hero h1 {
+    font-size: 30px;
+  }
 }
 
 /* The name of the colour field stays whole on phones. */

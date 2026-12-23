@@ -2,6 +2,7 @@
 import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useRef } from "react";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { t } from "@/i18n";
 import { LoadoutButton } from "@/kit";
 import { useLocale } from "@/use-locale";
@@ -13,8 +14,9 @@ import "./site.css";
 function HomeLink() {
   return (
     <a href="/" className="home-link" translate="no">
+      {/* Not /icon.svg: under that address the browser keeps the icon of the classic design. */}
       {/* biome-ignore lint/performance/noImgElement: a static export has no image service */}
-      <img src="/icon.svg" alt="" width={34} height={34} />
+      <img src={`/kit/icons/${product.id}.svg`} alt="" width={34} height={34} />
       <span>{product.name}</span>
     </a>
   );
@@ -42,6 +44,7 @@ function Header() {
         ))}
       </nav>
       <div className="top-end">
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <ThemeButton />
         <button type="button" className="round menu-button" aria-label={t("Menu")} aria-haspopup="dialog" onClick={() => menu.current?.showModal()}>
@@ -66,6 +69,7 @@ function Header() {
             {links}
           </ul>
         </nav>
+        <DesignSwitch here="new" row className="menu-design" />
       </dialog>
     </header>
   );

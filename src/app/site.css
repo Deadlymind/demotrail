@@ -164,6 +164,23 @@
 .menu li a span {
   padding-top: 6px;
 }
+/* The other design is no stop on the line. Its icon stands below the stops, its words below their names. */
+.menu .menu-design {
+  gap: 23px;
+  min-height: 66px;
+  padding-inline-start: 3px;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+  text-decoration: none;
+}
+.menu-design svg {
+  flex: none;
+}
+.menu-design span {
+  padding-top: 5px;
+}
 .menu .close {
   display: grid;
   place-items: center;
@@ -204,7 +221,8 @@
     padding-block: 6px;
     padding-inline: 14px 8px;
   }
-  .top > nav {
+  .top > nav,
+  .top .top-end .ld-design {
     display: none;
   }
   .top .menu-button {

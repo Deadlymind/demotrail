@@ -133,7 +133,7 @@
   "The tour you are working on and the tours you had open before, with their pictures, so that a closed tab costs you nothing. Also your language and whether you like it light or dark.": "作業中のツアーと以前開いたツアーが、画像を含めて残るので、タブを閉じても何も失われません。言語と、ライト・ダークの設定も残ります。",
   "You decide about it: in the editor, the word “Saved” beside the title switches the keeping off. Whoever uses this browser profile can open what is kept, so clear it on a shared computer.": "保存するかどうかは自分で決められます。エディターのタイトル横にある「保存済み」から保存をオフにできます。このブラウザのプロファイルを使う人は保存内容を開けるので、共有パソコンでは消去してください。",
   "What goes out": "外に送られるもの",
-  "Nothing you add or write. The page itself is delivered by a web host, which sees your IP address and the addresses of the pages you open, as every web host does. There are no cookies, no counters and no advertising.": "追加した画像や書いた内容は一切送られません。ページ自体はウェブホストから配信されます。どのウェブホストでもそうですが、IPアドレスと開いたページのアドレスは相手に伝わります。Cookie、アクセス解析、広告はありません。",
+  "Nothing you add or write. The page itself is delivered by a web host, which sees your IP address and the addresses of the pages you open, as every web host does. There are no counters and no advertising.": "追加した画像や書いた内容は一切送られません。ページ自体はウェブホストから配信されます。どのウェブホストでもそうですが、IPアドレスと開いたページのアドレスは相手に伝わります。アクセス解析や広告はありません。",
   "“Send to…” opens another Loadout app in a new tab and hands it your file inside the browser. It does not pass over a network.": "「送る…」は、別のLoadoutアプリを新しいタブで開き、ブラウザ内でファイルを渡します。ネットワークは経由しません。",
   "What is in the files you share": "共有するファイルに入っているもの",
   "A finished tour contains your pictures with the covers painted in, and your signs. It does not contain your notes, and it reports nothing back, neither to you nor to us.": "完成したツアーには、目隠しを焼き込んだ画像と案内板が入っています。メモは含まれず、あなたにも当方にも何も送信しません。",

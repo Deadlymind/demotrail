@@ -133,7 +133,7 @@
   "The tour you are working on and the tours you had open before, with their pictures, so that a closed tab costs you nothing. Also your language and whether you like it light or dark.": "正在制作的导览和之前打开过的导览连同图片都会保留，这样关掉标签页也不会有任何损失。语言以及浅色/深色偏好也会保留。",
   "You decide about it: in the editor, the word “Saved” beside the title switches the keeping off. Whoever uses this browser profile can open what is kept, so clear it on a shared computer.": "是否保留由你决定：在编辑器中点击标题旁的“已保存”即可关闭保留。使用同一浏览器配置文件的人都能打开保留的内容，所以在公用电脑上请清除。",
   "What goes out": "哪些内容会传出去",
-  "Nothing you add or write. The page itself is delivered by a web host, which sees your IP address and the addresses of the pages you open, as every web host does. There are no cookies, no counters and no advertising.": "你添加或写下的内容都不会传出。页面本身由网站托管商提供，它和所有托管商一样，会看到你的 IP 地址和所打开页面的网址。没有 Cookie、访问统计和广告。",
+  "Nothing you add or write. The page itself is delivered by a web host, which sees your IP address and the addresses of the pages you open, as every web host does. There are no counters and no advertising.": "你添加或写下的内容都不会传出。页面本身由网站托管商提供，它和所有托管商一样，会看到你的 IP 地址和所打开页面的网址。没有访问统计和广告。",
   "“Send to…” opens another Loadout app in a new tab and hands it your file inside the browser. It does not pass over a network.": "“发送到…”会在新标签页中打开另一个 Loadout 应用，并在浏览器内部把文件交给它，不经过网络。",
   "What is in the files you share": "分享的文件里有什么",
   "A finished tour contains your pictures with the covers painted in, and your signs. It does not contain your notes, and it reports nothing back, neither to you nor to us.": "完成的导览包含画入了遮盖的图片和你的指示牌。它不含备注，也不会向你或我们回传任何信息。",

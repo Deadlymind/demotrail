@@ -1,16 +1,17 @@
 "use client";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { DesignNote } from "@/design/DesignSwitch";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { useLocale } from "@/use-locale";
-import { cards, forgetEverything } from "@/workspace/store";
+import { countTours, forgetEverything } from "@/workspace/store";
 
 /** Says what is kept on this device, and removes it. */
 function Clear() {
   const [found, setFound] = useState<number | null>(null);
   const [sure, setSure] = useState(false);
-  const look = () => setFound(cards().length);
+  const look = () => void countTours().then(setFound);
   // biome-ignore lint/correctness/useExhaustiveDependencies: looks once when the page opens
   useEffect(look, []);
   const clear = async () => {
@@ -55,7 +56,8 @@ export function Privacy() {
         </section>
         <section>
           <h2>{t("What goes out")}</h2>
-          <p>{t("Nothing you add or write. The page itself is delivered by a web host, which sees your IP address and the addresses of the pages you open, as every web host does. There are no cookies, no counters and no advertising.")}</p>
+          <p>{t("Nothing you add or write. The page itself is delivered by a web host, which sees your IP address and the addresses of the pages you open, as every web host does. There are no counters and no advertising.")}</p>
+          <DesignNote />
           <p>{t("“Send to…” opens another Loadout app in a new tab and hands it your file inside the browser. It does not pass over a network.")}</p>
         </section>
         <section>

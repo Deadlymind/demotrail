@@ -513,28 +513,97 @@ test("nothing gets lost between the draft, the shelf and slow work", async ({ pa
   await expect(page.getByText("No tour is saved on this device.")).toBeVisible();
 });
 
-test("a draft of the first version moves over", async ({ page }) => {
-  await page.goto("/privacy/");
-  await page.evaluate(
-    (src) =>
-      new Promise((done, fail) => {
-        const request = indexedDB.open("demotrail", 1);
-        request.onupgradeneeded = () => request.result.createObjectStore("projects");
+test("the tour of the classic design opens here as a copy, and stays there as it was", async ({ page }) => {
+  const problems = watch(page);
+  // classic.spec.ts has the real classic design beside this one. Here its database is written by hand.
+  const save = (title: string) =>
+    page.evaluate(
+      ([title, src]) =>
+        new Promise((done, fail) => {
+          const request = indexedDB.open("demotrail", 1);
+          request.onupgradeneeded = () => request.result.createObjectStore("projects");
+          request.onerror = fail;
+          request.onsuccess = () => {
+            const work = request.result.transaction("projects", "readwrite");
+            work.objectStore("projects").put({ title, accent: "#7c5cff", frame: "Browser", screens: [{ id: "1", src, title: "Old stop", note: "", spots: [] }] }, "draft");
+            work.oncomplete = done;
+            request.result.close();
+          };
+        }).then(() => undefined),
+      [title, `data:image/png;base64,${secret("a").buffer.toString("base64")}`],
+    );
+  /** The version of that database and all that is in it, or nothing while there is none. */
+  const there = () =>
+    page.evaluate(async () => {
+      if (!(await indexedDB.databases()).some(({ name }) => name === "demotrail")) return "";
+      return new Promise<string>((done, fail) => {
+        const request = indexedDB.open("demotrail");
         request.onerror = fail;
         request.onsuccess = () => {
-          const work = request.result.transaction("projects", "readwrite");
-          work.objectStore("projects").put({ title: "From long ago", accent: "#7c5cff", frame: "Browser", screens: [{ id: "1", src, title: "Old stop", note: "", spots: [] }] }, "draft");
-          work.oncomplete = () => {
-            request.result.close();
-            done(true);
-          };
+          const { version } = request.result;
+          const all = request.result.transaction("projects").objectStore("projects").getAll();
+          all.onerror = fail;
+          all.onsuccess = () => done(`${version} ${JSON.stringify(all.result)}`);
+          request.result.close();
         };
-      }),
-    `data:image/png;base64,${secret("a").buffer.toString("base64")}`,
-  );
+      });
+    });
+  const name = page.getByLabel("Tour title");
+  const offer = page.getByText("You also changed this in the classic design.");
+  const keeps = async () => {
+    await expect(page.locator(".safe")).toContainText("Saving");
+    await expect(page.locator(".safe")).toContainText("Saved");
+  };
+
   await open(page);
-  await expect(page.getByLabel("Tour title")).toHaveValue("From long ago");
+  await expect(name).toHaveValue("Follow the signs");
+  await page.goto("/privacy/");
+  await expect(page.getByText("No tour is saved on this device.")).toBeVisible();
+  expect(await there(), "a visit does not make the database of the classic design").toBe("");
+
+  await save("From long ago");
+  const first = await there();
+  await page.reload();
+  await expect(page.getByText("1 tour is saved on this device.")).toBeVisible();
+  await open(page);
+  await expect(name).toHaveValue("From long ago");
   await expect(page.locator(".edit-player")).toHaveAttribute("data-look", "bubble");
+  await expect(page.locator(".safe")).toContainText("Saved");
+  await name.fill("Changed here");
+  await keeps();
+  await open(page);
+  await expect(name).toHaveValue("Changed here");
+  await page.waitForTimeout(600);
+  await expect(offer, "it comes once").toHaveCount(0);
+  expect(await there()).toBe(first);
+
+  // Later it is changed there as well.
+  await save("Changed there");
+  const second = await there();
+  await open(page);
+  await expect(name).toHaveValue("Changed here");
+  await expect(offer).toBeVisible();
+  await shoot(page, "app-classic");
+  await page.getByRole("button", { name: "Open that version" }).click();
+  await expect(name).toHaveValue("Changed there");
+  await keeps();
+  await page.getByRole("button", { name: "Tours" }).click();
+  await expect(page.locator(".shelf").first().getByRole("button", { name: /Changed here/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await open(page);
+  await expect(name).toHaveValue("Changed there");
+  await page.waitForTimeout(600);
+  await expect(offer).toHaveCount(0);
+  expect(await there()).toBe(second);
+
+  // One button leaves nothing on this device, in neither design.
+  await page.goto("/privacy/");
+  await expect(page.getByText("3 tours are saved on this device.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await page.getByRole("button", { name: "Yes, delete them for good" }).click();
+  await expect(page.getByText("No tour is saved on this device.")).toBeVisible();
+  expect(await there()).toBe("");
+  expect(problems).toEqual([]);
 });
 
 test("a project file brings everything back", async ({ page }) => {
@@ -918,7 +987,7 @@ test("on a phone the header holds the name, language, theme, menu and Loadout", 
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
       await settle(page);
       const parts = await page.locator(".top").evaluate((top) =>
-        [".home-link", ".ld-lang", ".round:not(.menu-button)", ".menu-button", ".k-loadout"].map((part) => {
+        [".home-link", ".ld-lang:not(.ld-design)", ".round:not(.menu-button)", ".menu-button", ".k-loadout"].map((part) => {
           const { left, right, width, height } = (top.querySelector(part) as Element).getBoundingClientRect();
           return { left, right, least: Math.min(width, height) };
         }),
@@ -936,7 +1005,8 @@ test("on a phone the header holds the name, language, theme, menu and Loadout", 
         await page.locator(".menu-button").click();
         const links = page.locator(".menu li a");
         await expect(links).toHaveCount(4);
-        for (const link of await links.all()) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        // Below the pages stands the way to the classic design, which has no room in the header.
+        for (const link of [...(await links.all()), page.locator(".menu [data-design]")]) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         await expect(links.last()).toHaveAttribute("aria-current", "page");
         await settle(page, 300);
         await shoot(page, `app-small-menu-${lang}`);

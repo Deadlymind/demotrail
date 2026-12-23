@@ -18,6 +18,12 @@ Turn screenshots into a tour people can follow. Put yellow markers on your pictu
 
 The interface speaks 20 languages, also from right to left, and so do the buttons of the tours it makes.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/demotrail/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
+A tour that the classic design has saved opens here as well, as a copy. The classic design keeps its own.
+
 ## How it is built
 
 A static Next.js site without a server. The interesting parts have no framework in them:
@@ -42,8 +48,8 @@ npm run check    # lint, types, unit tests and the static build
 npm run e2e      # the built site in a browser
 ```
 
-`npm run build` writes the site to `out/`. Serve that folder at the root of a domain. A push to `main` checks the project and publishes it.
+`npm run build` writes the site to `out/`. Serve that folder at the root of a domain. A push to `main` builds both designs, tries them in a browser and publishes them.
 
 ## Privacy
 
-Pictures are read, covered, packed and filmed in the browser. There is no upload, no account and no analytics. Current work is kept in the browser's storage and can be cleared on the privacy page. Exported tours carry a content security policy that forbids them to load or send anything.
+Pictures are read, covered, packed and filmed in the browser. There is no upload, no account and no analytics. Current work is kept in the browser's storage and can be cleared on the privacy page. The one cookie there is remembers the design if you change it. Exported tours carry a content security policy that forbids them to load or send anything.

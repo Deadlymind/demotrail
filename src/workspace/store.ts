@@ -1,5 +1,5 @@
 import { loadImage, paintCover } from "@/engine/pictures";
-import { newId, type Screen, type Trail, validate } from "@/engine/trail";
+import { projectText, type Screen, validate } from "@/engine/trail";
 import { readKey, removeKey, writeKey } from "@/kit";
 
 // What stays on this device. Every tour has an entry of its own, written by the
@@ -97,50 +97,61 @@ export async function takeIncoming(): Promise<Screen[]> {
 }
 
 /**
- * The first version of the app kept one draft in a database of its own. It
- * moves to the other tours once. Handed back when this device has no room for
- * it: then it stays where it is, too.
+ * The classic design of this app keeps the tour that is open there in a database of its own, when people ask it to.
+ * That tour belongs to the classic design: from here it is only read.
  */
-export async function moveLegacy(): Promise<Trail | null> {
-  const draft = await new Promise<unknown>((done) => {
-    const request = indexedDB.open("demotrail", 1);
-    // Nothing there: leave without creating it.
+const classicDatabase = "demotrail";
+async function inClassic<T>(ask: (projects: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
+  // Opening a database that is not there would make it.
+  const all = await indexedDB.databases?.();
+  if (all && !all.some(({ name }) => name === classicDatabase)) return undefined;
+  return new Promise((done, fail) => {
+    // Without a number it opens as it is, whatever its version.
+    const request = indexedDB.open(classicDatabase);
+    // Older browsers cannot list their databases, so there it may not be there after all.
     request.onupgradeneeded = () => request.transaction?.abort();
-    request.onerror = () => done(undefined);
+    request.onerror = () => fail(request.error);
     request.onsuccess = () => {
       const db = request.result;
       try {
-        const read = db.transaction("projects").objectStore("projects").get("draft");
-        read.onsuccess = () => done(read.result);
-        read.onerror = () => done(undefined);
-      } catch {
-        done(undefined);
+        const answer = ask(db.transaction("projects").objectStore("projects"));
+        answer.onsuccess = () => done(answer.result);
+        answer.onerror = () => fail(answer.error);
+      } catch (problem) {
+        fail(problem);
       } finally {
         db.close();
       }
     };
   });
-  if (draft === undefined) return null;
-  const trail = validate(draft);
-  const id = newId();
-  const at = Date.now();
-  try {
-    if (!isKeeping()) return trail;
-    await writeKey(tourKey(id), { version: tourVersion, at, value: trail });
-  } catch {
-    return trail;
-  }
-  if (!note({ id, title: trail.title, stops: trail.screens.length, at })) return trail;
-  void drawCard(id, trail.screens[0]).catch(() => undefined);
-  indexedDB.deleteDatabase("demotrail");
-  return null;
 }
 
-/** Removes every tour this app has kept on the device. */
-export async function forgetEverything(): Promise<void> {
+/** The tour of the classic design as the text of a project of this one, or null when none is saved there. */
+export async function classicTour(): Promise<string | null> {
+  const draft = await inClassic<unknown>((projects) => projects.get("draft"));
+  return draft === undefined ? null : projectText(validate(draft));
+}
+
+/** How many tours are on this device, with the one of the classic design. */
+export async function countTours(): Promise<number> {
+  const classic = await inClassic((projects) => projects.count("draft")).catch(() => 0);
+  return cards().length + (classic ?? 0);
+}
+
+/** Removes every tour this design has kept on the device. */
+export async function forgetTours(): Promise<void> {
   for (const { id } of cards()) await discard(id);
   await removeKey(incomingKey);
   for (const key of [listKey, lastKey]) localStorage.removeItem(key);
   for (const key of [hereKey, "demotrail.marker"]) sessionStorage.removeItem(key);
-  indexedDB.deleteDatabase("demotrail");
+}
+
+/** Leaves no tour on this device, not even that of the classic design. Only for a button that says so. */
+export async function forgetEverything(): Promise<void> {
+  await forgetTours();
+  await new Promise<void>((done, fail) => {
+    const request = indexedDB.deleteDatabase(classicDatabase);
+    request.onsuccess = () => done();
+    request.onerror = () => fail(request.error);
+  });
 }

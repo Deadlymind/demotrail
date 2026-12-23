@@ -7,12 +7,12 @@ import { addCover, addScreens, addSpot, type Cover, type CoverKind, coverAt, cov
 import { type Fault, goal } from "@/engine/ways";
 import { readOwn } from "@/home/tour";
 import { t } from "@/i18n";
-import { toast, useDraft, useHistory } from "@/kit";
+import { fromClassic, toast, useClassicWork, useDraft, useHistory } from "@/kit";
 import { clinicTrail } from "@/samples/clinic";
 import { thirstyTrail } from "@/samples/thirsty";
 import { explain, leftOut } from "@/ui/problems";
 import { useLocale } from "@/use-locale";
-import { discard, drawCard, forgetEverything, isKeeping, keepingKey, moveLegacy, note, setKeeping, takeIncoming, toGoOn, tourKey, tourVersion } from "./store";
+import { classicTour, discard, drawCard, forgetTours, isKeeping, keepingKey, note, setKeeping, takeIncoming, toGoOn, tourKey, tourVersion } from "./store";
 
 export type Mode = "markers" | "cover" | "map";
 export type SampleName = "signs" | "clinic";
@@ -137,7 +137,16 @@ export function useTour() {
     show(next, ...how);
   };
 
-  // The first tour: whatever brought the visitor here, then the one that was open last, then the sample.
+  const [begun, setBegun] = useState(false);
+  /** The tour of the classic design, when it has opened by itself. Until a copy is stored here it stays news. */
+  const theirs = useRef<{ trail: Trail; taken: () => void } | null>(null);
+  useEffect(() => {
+    if (!savedAt) return;
+    theirs.current?.taken();
+    theirs.current = null;
+  }, [savedAt]);
+
+  // The first tour: whatever brought the visitor here, then the one that was open last, then that of the classic design, then the sample.
   // biome-ignore lint/correctness/useExhaustiveDependencies: happens once
   useEffect(() => {
     const begin = async () => {
@@ -149,7 +158,6 @@ export function useTour() {
       if (asked) window.history.replaceState(window.history.state, "", address);
       const marker = readOwn();
       const incoming = await takeIncoming();
-      const older = await moveLegacy().catch(() => null);
       if (incoming.length) {
         await measure(incoming);
         return show({ ...blank(), title: t("My tour"), frame: frameFor(incoming), screens: incoming }, null);
@@ -161,7 +169,6 @@ export function useTour() {
       }
       if (asked === "new") return show(blank(), null);
       if (asked) return present(samples.signs(), "signs");
-      if (older) return present(older, null);
       for (const one of toGoOn()) {
         const found = await load(one);
         try {
@@ -170,9 +177,16 @@ export function useTour() {
           toast.error(explain(problem));
         }
       }
-      return present(samples.signs(), "signs");
+      const classic = await classicTour().catch(() => null);
+      const { news, taken } = fromClassic("tour", classic ? [classic] : [], String);
+      // Where nothing is kept, it opens on every visit.
+      if (!classic || (isKeeping() && !news.length)) return present(samples.signs(), "signs");
+      theirs.current = { trail: readProject(classic), taken };
+      return present(theirs.current.trail, null);
     };
-    void begin().catch(() => show(samples.signs(), "signs"));
+    void begin()
+      .catch(() => show(samples.signs(), "signs"))
+      .then(() => setBegun(true));
   }, []);
 
   // An untouched sample speaks the language of the page.
@@ -214,7 +228,7 @@ export function useTour() {
 
   // Without a saved copy, closing the tab loses the work.
   useEffect(() => {
-    if ((keeping && !draft.refused) || untouched || !trail.screens.length) return;
+    if ((keeping && !draft.refused) || untouched || trail === theirs.current?.trail || !trail.screens.length) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
@@ -290,6 +304,8 @@ export function useTour() {
   const mayGo = async (): Promise<boolean> => {
     if (sample.current?.trail === latest.current || !latest.current.screens.length) return true;
     if (keeping && (await isStored())) return true;
+    // Unchanged, it is safe in the classic design.
+    if (theirs.current?.trail === latest.current) return true;
     return new Promise((done) => {
       setLeaving(() => (goes: boolean) => {
         setLeaving(null);
@@ -297,6 +313,18 @@ export function useTour() {
       });
     });
   };
+
+  // With something else open here, a message offers the tour of the classic design when it has changed there.
+  // The one that is open stays on the list.
+  useClassicWork("tour", {
+    ready: begun,
+    empty: false,
+    read: async () => (theirs.current ? null : classicTour()),
+    open: (text) =>
+      void during(t("Opening the tour"), async () => {
+        if (await mayGo()) await present(readProject(text), null);
+      }),
+  });
 
   const select = (next: number, more: Partial<Place> = {}) => setPlace({ at: next, pin: -1, cover: -1, ...more });
   const putSpot = (spot: Partial<Spot> & { x: number; y: number }) => {
@@ -437,14 +465,14 @@ export function useTour() {
       await discard(other).catch(() => toast.error(t("The browser did not allow it. Clear the site data in its settings instead.")));
     },
 
-    /** Switches saving on this device on or off. Off also deletes what was saved. */
+    /** Switches saving on this device on or off. Off also deletes what this design has saved. */
     async keepTours(on: boolean) {
       setKeep(on);
       try {
         setKeeping(on);
         if (on) return;
         await forget();
-        await forgetEverything();
+        await forgetTours();
       } catch {
         toast.error(t("The browser did not allow it. Clear the site data in its settings instead."));
       }

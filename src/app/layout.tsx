@@ -3,6 +3,7 @@ import { Overpass } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 import { Kit } from "@/kit";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { Frame } from "./frame";
 import { LanguageRuntime } from "./language";
@@ -32,6 +33,9 @@ export const viewport: Viewport = {
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={overpass.variable} suppressHydrationWarning>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange>

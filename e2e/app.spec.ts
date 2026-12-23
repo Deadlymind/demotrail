@@ -569,6 +569,8 @@ test("the tour of the classic design opens here as a copy, and stays there as it
   await expect(name).toHaveValue("From long ago");
   await expect(page.locator(".edit-player")).toHaveAttribute("data-look", "bubble");
   await expect(page.locator(".safe")).toContainText("Saved");
+  // What changes in the first second after opening counts as the work of the page, and is saved without a word.
+  await page.waitForTimeout(1200);
   await name.fill("Changed here");
   await keeps();
   await open(page);

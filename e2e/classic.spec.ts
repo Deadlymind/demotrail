@@ -50,6 +50,8 @@ test("a tour goes on in the other design, and each design keeps its own", async 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save project" }).click()]);
   await page.keyboard.press("Escape");
   expect(JSON.parse(readFileSync(await download.path(), "utf8"))).toMatchObject({ title: there.title, accent: there.accent, frame: there.frame, screens: there.screens });
+  // What changes in the first second after opening counts as the work of the page, and is saved without a word.
+  await page.waitForTimeout(1200);
   await title.fill("Changed in the new design");
   await says(page, "Saving");
   await says(page, "Saved");

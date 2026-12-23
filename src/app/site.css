@@ -215,6 +215,19 @@
   text-decoration: underline;
 }
 
+/* The names of the pages are longest in these languages. Just before they move into the menu, they stand closer together. */
+@media (min-width: 861px) and (max-width: 940px) {
+  html:is([lang="ru"], [lang="uk"], [lang="vi"]) .top > nav a:any-link {
+    padding-inline: 8px;
+    font-size: 16px;
+  }
+  html:is([lang="ru"], [lang="uk"], [lang="vi"]) .top > nav a::after {
+    inset-inline: 8px;
+  }
+  html:is([lang="ru"], [lang="uk"], [lang="vi"]) .top > .top-end {
+    gap: 0;
+  }
+}
 @media (max-width: 860px) {
   .top {
     min-height: 60px;

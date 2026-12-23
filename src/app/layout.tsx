@@ -1,43 +1,28 @@
-import type { Metadata, Viewport } from "next";
-import { Overpass } from "next/font/google";
-import { ThemeProvider } from "next-themes";
-import type { ReactNode } from "react";
-import { Kit } from "@/kit";
-import { Arrive } from "@/kit/Arrive";
-import { Frame } from "./frame";
 import { LanguageRuntime } from "./language";
-import { pages, product } from "./product";
-import "./base.css";
-
-const overpass = Overpass({ subsets: ["latin"], display: "swap", variable: "--font-overpass" });
-const card = { url: "/social/en.png", width: 1200, height: 630, alt: product.headline };
-
+import type { Metadata } from "next";
+import "@fontsource-variable/dm-sans/index.css";
+import "@fontsource-variable/space-grotesk/index.css";
+import "./globals.css";
+import { product as p } from "./product";
+import { Shell } from "./chrome";
 export const metadata: Metadata = {
-  metadataBase: new URL(product.url),
-  title: { default: `${product.headline} | ${product.name}`, template: `%s | ${product.name}` },
-  description: product.about,
-  applicationName: product.name,
+  metadataBase: new URL(p.url),
+  title: p.name + " — " + p.headline.replace(/\.$/, ""),
+  description: p.guide,
   alternates: { canonical: "/" },
-  openGraph: { title: product.name, description: product.headline, url: product.url, siteName: product.name, type: "website", images: [card] },
-  twitter: { card: "summary_large_image", images: [card] },
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  openGraph: {
+    title: p.name,
+    description: p.headline,
+    url: p.url,
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef3fc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1430" },
-  ],
-};
-
-export default function Layout({ children }: { children: ReactNode }) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={overpass.variable} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <Arrive />
-        <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange>
-          <Frame>{children}</Frame>
-          <Kit app={product.id} pages={[{ href: "/", title: "Home" }, ...pages, { href: "/privacy/", title: "Privacy" }]} />
-        </ThemeProvider>
+        <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>
     </html>

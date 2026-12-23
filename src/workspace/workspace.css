@@ -1681,3 +1681,24 @@ html:has(.export[open]) {
     font-size: 15px;
   }
 }
+
+/* On small laptops the title of the tour and the mark beside it keep their place: the tabs show only their words there. */
+@media (min-width: 861px) and (max-width: 1060px) {
+  .bar .tour-name {
+    min-width: 84px;
+  }
+  .bar .modes span {
+    padding-inline: 10px;
+  }
+  .bar .modes span > svg {
+    display: none;
+  }
+  .bar .bar-out .button {
+    padding-inline: 14px;
+  }
+}
+@media (min-width: 861px) and (max-width: 960px) {
+  .bar .bar-out .button > svg {
+    display: none;
+  }
+}

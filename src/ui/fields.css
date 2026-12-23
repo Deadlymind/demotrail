@@ -252,3 +252,8 @@ input[type="range"]::-moz-range-thumb {
 .swatches button[aria-pressed="true"] {
   box-shadow: 0 0 0 3px var(--ink);
 }
+
+/* Two of them stand side by side: a long name stands above its number there. */
+html:not([lang="en"]) .pair > .range > label {
+  grid-column: 1 / -1;
+}

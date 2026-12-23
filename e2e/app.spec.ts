@@ -953,6 +953,26 @@ test("in a narrow window the words of a stop are seen once", async ({ page }) =>
   await expect(plate).toHaveCount(0);
 });
 
+test("the long words of other languages push nothing off its place", async ({ page }) => {
+  for (const [lang, width] of [["en", 870], ["de", 870], ["de", 1024], ["nl", 1024], ["ru", 1024], ["nl", 360], ["id", 360]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, `/editor/?lang=${lang}`);
+    if (width > 860) {
+      const [mark, tabs] = [await page.locator(".bar .safe").boundingBox(), await page.locator(".bar .modes").boundingBox()];
+      expect((mark?.x ?? 0) + (mark?.width ?? 0), `the mark beside the title, ${lang} ${width}`).toBeLessThanOrEqual((tabs?.x ?? 0) + 1);
+    }
+    // In the player each word stands on one line inside its button, or only the signs are shown.
+    await page.locator(".bar-out .button").first().click();
+    const row = page.locator(".dt-controls:visible");
+    await expect(row).toBeVisible();
+    await settle(page);
+    const wide = await row.evaluate((box) => [box, ...box.children].filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => part.className));
+    expect(wide, `the player, ${lang} ${width}`).toEqual([]);
+    expect(await row.locator(".dt-next").evaluate((button) => button.getBoundingClientRect().height)).toBeLessThan(56);
+    await page.goto("about:blank");
+  }
+});
+
 test("the sizes between and below the usual ones hold", async ({ page }) => {
   for (const [name, size] of Object.entries({ small: { width: 360, height: 640 }, between: { width: 1024, height: 768 } })) {
     await page.setViewportSize(size);

@@ -228,8 +228,12 @@ export function makePlayer(stage: Stage, ways: Ways) {
       const plan = { width, height, stop: show.stops[at], look: show.look, frame: show.frame, zoom: show.stops[at].zoom ?? show.zoom, signW: 0, signH: 0, whole, right: show.right, words: speaks, side: options.side };
       const most = stage.signRoom(plan);
       const isBelow = stage.isNarrow(plan);
-      root.toggleAttribute("data-narrow", stage.isSlim(width));
+      const isSlim = stage.isSlim(width);
+      root.toggleAttribute("data-narrow", isSlim);
       root.toggleAttribute("data-tiny", width < 330);
+      // Where the words of a language do not fit beside each other, the signs stand alone, as on a phone.
+      controls?.removeAttribute("data-signs");
+      if (controls && !isSlim && [controls, ...controls.children].some((part) => part.scrollWidth > part.clientWidth + 1)) controls.setAttribute("data-signs", "");
       sign.style.maxWidth = `${most}px`;
       sign.style.width = isBelow ? `${width}px` : "";
       // Long texts and long lists scroll on their sign instead of running off the screen.

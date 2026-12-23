@@ -74,6 +74,7 @@ export const playerCss = `
 .dt[data-look=bubble] .dt-title{font-size:20px;font-weight:800}
 
 .dt-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;font-weight:700;white-space:nowrap}
+.dt .dt-button{white-space:nowrap;overflow-wrap:normal}
 .dt-reach{position:absolute;min-height:44px}
 .dt .dt-reach{width:44px;padding:0;border-radius:6px;background:#fff;color:#0a1b3d;border:2px solid #0a1b3d}
 .dt-reach span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -91,8 +92,9 @@ export const playerCss = `
 .dt-play .dt-icon{fill:currentColor}
 .dt-play[data-on] .dt-icon{fill:none;stroke-width:4}
 .dt[data-narrow] .dt-controls{padding:10px 12px 12px;gap:2px}
-.dt[data-narrow] .dt-controls .dt-button:not(.dt-main){min-width:44px}
-.dt[data-narrow] .dt-controls .dt-button:not(.dt-main) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dt[data-narrow] .dt-controls .dt-button:not(.dt-main),.dt .dt-controls[data-signs] .dt-button:not(.dt-main){min-width:44px}
+.dt[data-narrow] .dt-controls .dt-button:not(.dt-main) span,.dt .dt-controls[data-signs] .dt-button:not(.dt-main) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dt[data-narrow] .dt-controls .dt-main{padding:0 14px}
 .dt[data-narrow] .dt-title{font-size:21px}
 .dt[data-tiny] .dt-count,.dt[data-tiny] .dt-full{display:none}
 

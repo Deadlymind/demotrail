@@ -40,7 +40,8 @@ export function Places({ own }: { own: Own | null }) {
   const tour = async (): Promise<Show> => ({ ...withOwn(await toShow(homeTrail(), lang, rtl()), own), ground: "light" });
 
   useEffect(() => {
-    const watch = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "300px" });
+    // While a page starts, several reports can arrive at once: any of them counts.
+    const watch = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && setNear(true), { rootMargin: "300px" });
     if (field.current) watch.observe(field.current);
     return () => watch.disconnect();
   }, []);
